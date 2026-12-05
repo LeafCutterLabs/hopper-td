@@ -11,8 +11,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=8';
-import { sfx } from './audio.js?v=8';
+} from './config.js?v=9';
+import { sfx } from './audio.js?v=9';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -221,7 +221,6 @@ export class GameEngine {
 
     this.spawnParticles(tower.x, tower.y, def.color, 10, 80);
     if (side === 'player') {
-      this.selectedTowerId = tower.id;
       sfx.placeTower();
     }
     return true;

@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=8';
-import { GameEngine } from './game.js?v=8';
-import { GameRenderer } from './renderer.js?v=8';
-import { sfx } from './audio.js?v=8';
+} from './config.js?v=9';
+import { GameEngine } from './game.js?v=9';
+import { GameRenderer } from './renderer.js?v=9';
+import { sfx } from './audio.js?v=9';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -393,14 +393,38 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 handleViewportResize();
 
-// Canvas Tap / Click Interactions (Single tap selects tower; Double-tap upgrades it instantly!)
-let lastTappedTowerId = null;
-let lastTappedTowerTime = 0;
+// Canvas Tap / Click Interactions:
+// 1st tap on an existing tower selects it (shows range + on-map ⬆ upgrade pill).
+// 2nd tap on that selected tower (or its ⬆ pill) upgrades it right on the map — no speed limit!
+function tryUpgradeSelectedTower(tower) {
+  const upgraded = engine.upgradeTower('player', tower.id);
+  if (!upgraded) {
+    const stats = engine.getTowerStats(tower);
+    if (!stats.nextLevelData) {
+      engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
+    } else {
+      engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
+    }
+  }
+}
 
 function handleBoardTap(clientX, clientY, isTouch) {
   setMenuOpen(false);
   if (engine.winner) return;
   const pos = renderer.clientToWorld(clientX, clientY);
+
+  // Check if tapping the on-map ⬆ upgrade pill floating above the currently selected tower
+  if (engine.selectedTowerId) {
+    const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
+    if (selTower) {
+      const pillCenterY = selTower.y < 52 ? selTower.y + 32 : selTower.y - 28;
+      if (Math.abs(pos.x - selTower.x) <= (isTouch ? 36 : 32) && Math.abs(pos.y - pillCenterY) <= (isTouch ? 18 : 14)) {
+        tryUpgradeSelectedTower(selTower);
+        syncUI();
+        return;
+      }
+    }
+  }
 
   if (pos.x <= MID_X + 20) {
     const hitRadius = isTouch ? 32 : 22;
@@ -415,42 +439,22 @@ function handleBoardTap(clientX, clientY, isTouch) {
     }
     if (closestPad) {
       if (closestPad.towerId !== null) {
-        const now = performance.now();
-        const isDoubleTap =
-          closestPad.towerId === lastTappedTowerId && now - lastTappedTowerTime <= 480;
-
-        engine.selectedTowerId = closestPad.towerId;
-
-        if (isDoubleTap) {
-          lastTappedTowerTime = 0;
+        if (engine.selectedTowerId === closestPad.towerId) {
+          // Already selected -> second tap upgrades directly on the map!
           const tower = engine.sides.player.towers.find((t) => t.id === closestPad.towerId);
-          if (tower) {
-            const upgraded = engine.upgradeTower('player', tower.id);
-            if (!upgraded) {
-              const stats = engine.getTowerStats(tower);
-              if (!stats.nextLevelData) {
-                engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
-              } else {
-                engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
-              }
-            }
-          }
+          if (tower) tryUpgradeSelectedTower(tower);
         } else {
-          lastTappedTowerId = closestPad.towerId;
-          lastTappedTowerTime = now;
+          // First tap selects it and shows the on-map ⬆ upgrade pill
+          engine.selectedTowerId = closestPad.towerId;
         }
-
         if (isPortraitPhone()) setMobileTab('defense');
       } else if (engine.selectedBuildTower) {
-        lastTappedTowerId = null;
-        lastTappedTowerTime = 0;
+        engine.selectedTowerId = null;
         engine.placeTower('player', closestPad.id, engine.selectedBuildTower);
       }
       syncUI();
       return;
     }
-    lastTappedTowerId = null;
-    lastTappedTowerTime = 0;
     engine.selectedTowerId = null;
     syncUI();
   }

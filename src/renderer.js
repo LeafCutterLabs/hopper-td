@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=8';
+} from './config.js?v=9';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -200,6 +200,14 @@ export class GameRenderer {
     for (const side of ['player', 'ai']) {
       for (const tower of engine.sides[side].towers) {
         this.drawTower(ctx, tower, tower.id === engine.selectedTowerId);
+      }
+    }
+
+    // 7b. On-Map Upgrade Badge above selected player tower (tap again to upgrade!)
+    if (engine.selectedTowerId) {
+      const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
+      if (selTower) {
+        this.drawSelectedUpgradePill(ctx, engine, selTower);
       }
     }
 
@@ -551,6 +559,40 @@ export class GameRenderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  drawSelectedUpgradePill(ctx, engine, tower) {
+    const stats = engine.getTowerStats(tower);
+    const next = stats.nextLevelData;
+    const canAfford = next && engine.sides.player.energy >= next.upgradeCost;
+
+    const text = next ? `⬆ ${next.upgradeCost}⚡` : '★ MAX';
+    const pw = next ? 58 : 48;
+    const ph = 20;
+    const px = tower.x - pw / 2;
+    // Flip below tower if near very top edge
+    const py = tower.y < 52 ? tower.y + 22 : tower.y - 38;
+
+    ctx.save();
+    drawRoundRect(ctx, px, py, pw, ph, 10);
+    ctx.fillStyle = canAfford
+      ? 'rgba(245, 158, 11, 0.96)'
+      : 'rgba(15, 23, 42, 0.9)';
+    ctx.strokeStyle = canAfford
+      ? '#fef08a'
+      : next
+        ? 'rgba(251, 113, 133, 0.65)'
+        : 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = canAfford ? '#090e1a' : next ? '#fda4af' : '#cbd5e1';
+    ctx.font = '800 10.5px "Inter", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, tower.x, py + ph / 2 + 0.5);
     ctx.restore();
   }
 
