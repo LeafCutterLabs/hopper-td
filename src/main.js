@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   evaluateHopperSynergies,
-} from './config.js';
-import { GameEngine } from './game.js';
-import { GameRenderer } from './renderer.js';
-import { sfx } from './audio.js';
+} from './config.js?v=6';
+import { GameEngine } from './game.js?v=6';
+import { GameRenderer } from './renderer.js?v=6';
+import { sfx } from './audio.js?v=6';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');

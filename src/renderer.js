@@ -5,7 +5,18 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js';
+} from './config.js?v=6';
+
+function drawRoundRect(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
 
 function drawPolygon(ctx, x, y, radius, sides, rotation = 0) {
   ctx.beginPath();
@@ -103,6 +114,16 @@ export class GameRenderer {
   }
 
   render(engine) {
+    // Auto-sync canvas dimensions if mobile/iOS layout settled after constructor
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width > 10 && rect.height > 10) {
+      const expectedW = Math.round(rect.width * this.dpr);
+      const expectedH = Math.round(rect.height * this.dpr);
+      if (Math.abs(this.canvas.width - expectedW) > 2 || Math.abs(this.canvas.height - expectedH) > 2) {
+        this.resize();
+      }
+    }
+
     // Smoothly interpolate camera pan/zoom
     this.camX += (this.targetCamX - this.camX) * 0.22;
     this.camSpanW += (this.targetSpanW - this.camSpanW) * 0.22;
@@ -287,8 +308,7 @@ export class GameRenderer {
       const bh = 32;
       const bx = (cssW - bw) / 2;
       const by = 10;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 9);
+      drawRoundRect(ctx, bx, by, bw, bh, 9);
       ctx.fill();
       ctx.stroke();
 
@@ -357,8 +377,7 @@ export class GameRenderer {
       ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.96)' : 'rgba(15, 23, 42, 0.86)';
       ctx.strokeStyle = isSelected ? path.color : 'rgba(148, 163, 184, 0.35)';
       ctx.lineWidth = isSelected ? 2 : 1;
-      ctx.beginPath();
-      ctx.roundRect(MID_X - pillW / 2, my - 11, pillW, 22, 6);
+      drawRoundRect(ctx, MID_X - pillW / 2, my - 11, pillW, 22, 6);
       ctx.fill();
       ctx.stroke();
 
