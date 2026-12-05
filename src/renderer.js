@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=13';
+} from './config.js?v=14';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -65,8 +65,8 @@ export class GameRenderer {
   applyViewMode(mode, instant = false) {
     const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
     if (isPortraitMobile) {
-      // Portrait mobile: strictly lock tightly to YOUR half of the map (Core -> Clash Frontier) to maximize view!
-      this.targetSpanW = MID_X + 36; // 598 logical units — maximizes your entire side + midline badges
+      // Portrait mobile: strictly your half of the map (Core -> exact Midline, zero opponent territory!)
+      this.targetSpanW = MID_X;
       this.targetCamX = 0;
     } else {
       // Landscape mobile & Desktop: full two-sided battlefield
@@ -579,49 +579,54 @@ export class GameRenderer {
     const canAfford = next && engine.sides.player.energy >= next.upgradeCost;
     const refund = Math.round(tower.totalInvested * GAME_CONFIG.sellRefundRatio);
 
-    const ph = 20;
+    // Bigger, thumb-friendly pills on mobile (portrait & landscape); keep crisp compact size on desktop
+    const isMobile = window.innerWidth <= 920 || window.innerHeight <= 520;
+    const ph = isMobile ? 32 : 20;
+    const offset = isMobile ? 36 : 29;
+    const padEdge = Math.ceil(ph / 2) + 4;
+    const radius = Math.round(ph / 2);
 
     // UP pill: Upgrade (always strictly above tower, clamped inside canvas)
     const upText = next ? `⬆ ${next.upgradeCost}⚡` : '★ MAX';
-    const upW = next ? 60 : 50;
-    const upCenterY = Math.max(14, tower.y - 29);
-    const upX = tower.x - upW / 2;
+    const upW = isMobile ? (next ? 90 : 76) : (next ? 60 : 50);
+    const upCenterY = Math.max(padEdge, tower.y - offset);
+    const upX = Math.max(4, Math.min(CANVAS_W - upW - 4, tower.x - upW / 2));
     const upY = upCenterY - ph / 2;
 
     ctx.save();
-    drawRoundRect(ctx, upX, upY, upW, ph, 10);
-    ctx.fillStyle = canAfford ? 'rgba(245, 158, 11, 0.96)' : 'rgba(15, 23, 42, 0.92)';
+    drawRoundRect(ctx, upX, upY, upW, ph, radius);
+    ctx.fillStyle = canAfford ? 'rgba(245, 158, 11, 0.96)' : 'rgba(15, 23, 42, 0.94)';
     ctx.strokeStyle = canAfford
       ? '#fef08a'
       : next
-        ? 'rgba(251, 113, 133, 0.65)'
-        : 'rgba(148, 163, 184, 0.45)';
-    ctx.lineWidth = 1.5;
+        ? 'rgba(251, 113, 133, 0.72)'
+        : 'rgba(148, 163, 184, 0.5)';
+    ctx.lineWidth = isMobile ? 2 : 1.5;
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = canAfford ? '#090e1a' : next ? '#fda4af' : '#cbd5e1';
-    ctx.font = '800 10.5px "Inter", system-ui, sans-serif';
+    ctx.font = `800 ${isMobile ? 14 : 10.5}px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(upText, tower.x, upCenterY + 0.5);
+    ctx.fillText(upText, upX + upW / 2, upCenterY + 0.5);
 
     // DOWN pill: Sell (always strictly below tower, clamped inside canvas)
     const downText = `⬇ +${refund}⚡`;
-    const downW = 60;
-    const downCenterY = Math.min(CANVAS_H - 14, tower.y + 29);
-    const downX = tower.x - downW / 2;
+    const downW = isMobile ? 90 : 60;
+    const downCenterY = Math.min(CANVAS_H - padEdge, tower.y + offset);
+    const downX = Math.max(4, Math.min(CANVAS_W - downW - 4, tower.x - downW / 2));
     const downY = downCenterY - ph / 2;
 
-    drawRoundRect(ctx, downX, downY, downW, ph, 10);
-    ctx.fillStyle = 'rgba(159, 18, 57, 0.92)';
+    drawRoundRect(ctx, downX, downY, downW, ph, radius);
+    ctx.fillStyle = 'rgba(159, 18, 57, 0.94)';
     ctx.strokeStyle = '#fda4af';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = isMobile ? 2 : 1.4;
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#ffe4e6';
-    ctx.fillText(downText, tower.x, downCenterY + 0.5);
+    ctx.fillText(downText, downX + downW / 2, downCenterY + 0.5);
     ctx.restore();
   }
 

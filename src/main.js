@@ -5,10 +5,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=13';
-import { GameEngine } from './game.js?v=13';
-import { GameRenderer } from './renderer.js?v=13';
-import { sfx } from './audio.js?v=13';
+} from './config.js?v=14';
+import { GameEngine } from './game.js?v=14';
+import { GameRenderer } from './renderer.js?v=14';
+import { sfx } from './audio.js?v=14';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -435,10 +435,13 @@ function handleBoardTap(clientX, clientY, isTouch) {
   if (engine.selectedTowerId) {
     const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
     if (selTower) {
-      const hitX = isTouch ? 36 : 32;
-      const hitY = isTouch ? 16 : 12;
-      const upCenterY = Math.max(14, selTower.y - 29);
-      const downCenterY = Math.min(CANVAS_H - 14, selTower.y + 29);
+      const isMobile = isTouch || window.innerWidth <= 920 || window.innerHeight <= 520;
+      const hitX = isMobile ? 52 : 34;
+      const hitY = isMobile ? 21 : 12;
+      const offset = isMobile ? 36 : 29;
+      const padEdge = isMobile ? 20 : 14;
+      const upCenterY = Math.max(padEdge, selTower.y - offset);
+      const downCenterY = Math.min(CANVAS_H - padEdge, selTower.y + offset);
 
       if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - upCenterY) <= hitY) {
         tryUpgradeSelectedTower(selTower);
