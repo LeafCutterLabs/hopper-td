@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=11';
+} from './config.js?v=12';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -410,13 +410,24 @@ export class GameRenderer {
 
   drawCore(ctx, sideState, color) {
     const { x, y, radius, hitFlash } = sideState.core;
+    const beatPulse = sideState.core.beatPulse || 0;
     const hpRatio = sideState.hp / sideState.maxHp;
 
     ctx.save();
+    // Subtle rhythmic sequencer beat ripple ring around Core!
+    if (beatPulse > 0.05) {
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = beatPulse * 0.55;
+      ctx.lineWidth = 2;
+      drawPolygon(ctx, x, y, radius + (1 - beatPulse) * 16 + 3, 8, Math.PI / 8);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     ctx.strokeStyle = hitFlash > 0 ? '#ffffff' : color;
     ctx.lineWidth = 3;
     ctx.shadowColor = color;
-    ctx.shadowBlur = hitFlash > 0 ? 24 : 14;
+    ctx.shadowBlur = hitFlash > 0 ? 24 : 14 + beatPulse * 10;
     drawPolygon(ctx, x, y, radius, 8, Math.PI / 8);
     ctx.fillStyle = hitFlash > 0 ? 'rgba(244, 63, 94, 0.55)' : 'rgba(15, 23, 42, 0.94)';
     ctx.fill();

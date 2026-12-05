@@ -12,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=11';
-import { sfx } from './audio.js?v=11';
+} from './config.js?v=12';
+import { sfx } from './audio.js?v=12';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -112,6 +112,7 @@ export class GameEngine {
     this.phase = 'prep';
     this.phaseTimer = 0;
     this.waveElapsed = 0;
+    this.lastSeqBeat = -1;
     this.bannerText = 'WAVE 1';
     this.bannerTimer = 1.4;
 
@@ -378,7 +379,7 @@ export class GameEngine {
         cost: def.cost,
         deployed: false,
       };
-      if (side === 'player') sfx.loadHopper();
+      if (side === 'player') sfx.seqUnitNote(unitId, clampedLane, true);
       return true;
     }
 
@@ -395,7 +396,7 @@ export class GameEngine {
       cost: def.cost,
       deployed: false,
     });
-    if (side === 'player') sfx.loadHopper();
+    if (side === 'player') sfx.seqUnitNote(unitId, clampedLane, true);
     return true;
   }
 
@@ -469,6 +470,7 @@ export class GameEngine {
     this.phase = 'battle';
     this.phaseTimer = 0;
     this.waveElapsed = 0;
+    this.lastSeqBeat = -1;
     this.bannerText = `WAVE ${this.round}`;
     this.bannerTimer = 1.3;
 
@@ -573,6 +575,10 @@ export class GameEngine {
 
     this.units.push(unit);
     this.spawnParticles(s.core.x, s.core.y, def.color, 7, 65);
+    if (ownerSide === 'player') {
+      s.core.beatPulse = 1;
+      sfx.seqUnitNote(item.unitId, item.lane, false);
+    }
   }
 
   finishBattleRound() {
@@ -636,6 +642,15 @@ export class GameEngine {
     // === BATTLE PHASE ===
     this.waveElapsed += dt;
 
+    // Step-Sequencer rhythmic beat clock (fires beats 0..5 cleanly as playhead sweeps!)
+    const curBeat = Math.floor(this.waveElapsed / GAME_CONFIG.beatIntervalSec);
+    if (curBeat > this.lastSeqBeat && curBeat < GAME_CONFIG.hopperBeats) {
+      this.lastSeqBeat = curBeat;
+      const playerHasOnBeat = this.sides.player.hopper.some((h) => h.beat === curBeat);
+      sfx.seqBeatPulse(curBeat, playerHasOnBeat);
+      this.sides.player.core.beatPulse = Math.max(this.sides.player.core.beatPulse || 0, playerHasOnBeat ? 1 : 0.45);
+    }
+
     // 1. Income, Tower Generator Ticks, and Beat-Synchronized Core Deployments
     for (const side of ['player', 'ai']) {
       const s = this.sides[side];
@@ -644,6 +659,7 @@ export class GameEngine {
       s.energy += earned;
       s.totalEarned += earned;
       s.core.hitFlash = Math.max(0, s.core.hitFlash - dt * 3);
+      s.core.beatPulse = Math.max(0, (s.core.beatPulse || 0) - dt * 3.8);
 
       for (const tower of s.towers) {
         const stats = this.getTowerStats(tower);

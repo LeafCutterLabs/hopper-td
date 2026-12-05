@@ -5,10 +5,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=11';
-import { GameEngine } from './game.js?v=11';
-import { GameRenderer } from './renderer.js?v=11';
-import { sfx } from './audio.js?v=11';
+} from './config.js?v=12';
+import { GameEngine } from './game.js?v=12';
+import { GameRenderer } from './renderer.js?v=12';
+import { sfx } from './audio.js?v=12';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -35,9 +35,7 @@ const elBtnLandscapeHopper = document.getElementById('btn-landscape-hopper');
 const elBtnLandscapeStart = document.getElementById('btn-landscape-start');
 const elBtnCloseLsHopper = document.getElementById('btn-close-ls-hopper');
 
-const elDefensePanel = document.querySelector('.defense-panel');
 const elTowerButtons = document.getElementById('tower-buttons');
-const elTowerInspector = document.getElementById('tower-inspector');
 
 const elHopperPanel = document.getElementById('hopper-panel');
 const elUnitPalette = document.getElementById('unit-palette');
@@ -88,7 +86,7 @@ function bumpMenuAutoHide() {
   }
 }
 
-// Build Icon-First Tower Buttons (inline shape + cost)
+// Build Maximized Icon-First Tower Buttons (Upgrade/Sell handled on-map!)
 function initTowerButtons() {
   elTowerButtons.innerHTML = '';
   for (const t of TOWER_LIST) {
@@ -98,7 +96,7 @@ function initTowerButtons() {
     btn.style.setProperty('--chip-color', t.color);
     btn.title = `${t.name} (${t.role}) — ${t.cost}⚡ [Key ${t.key}]`;
     btn.innerHTML = `
-      <span class="shape-icon shape-lg shape-${t.shape}" style="background:${t.color}"></span>
+      <span class="shape-icon shape-tower shape-${t.shape}" style="background:${t.color}"></span>
       <span class="chip-cost">${t.cost}⚡</span>
     `;
     btn.addEventListener('click', () => {
@@ -172,8 +170,9 @@ function initUnitPalette() {
   }
 }
 
-// Build 3 Lanes (Color Bar) x 6 Time-Step Sequencer Grid
+// Build Top Beat LED Strip + 3 Lanes (Color Bar) x 6 Time-Step Sequencer Grid
 const seqCells = []; // [{ lane, beat, el }]
+const seqBeatLeds = []; // [el, ...]
 
 function clearDragHover() {
   for (const c of seqCells) c.el.classList.remove('drag-over');
@@ -182,6 +181,19 @@ function clearDragHover() {
 function initSequencerGrid() {
   elSeqGrid.innerHTML = '';
   seqCells.length = 0;
+  seqBeatLeds.length = 0;
+
+  // Top 6-Beat LED Indicator Strip (lights up with the sweeping playhead!)
+  const spacer = document.createElement('div');
+  spacer.className = 'seq-led-spacer';
+  elSeqGrid.appendChild(spacer);
+
+  for (let beat = 0; beat < GAME_CONFIG.hopperBeats; beat++) {
+    const led = document.createElement('div');
+    led.className = `seq-beat-led${beat % 3 === 0 ? ' downbeat' : ''}`;
+    elSeqGrid.appendChild(led);
+    seqBeatLeds.push(led);
+  }
 
   for (let lane = 0; lane < 3; lane++) {
     const bar = document.createElement('div');
@@ -336,7 +348,6 @@ function restartGame() {
   elBtnSpeed.classList.remove('active');
   elGameOverOverlay.classList.add('hidden');
   elCommandDeck.classList.remove('landscape-hopper-open');
-  lastInspectorKey = '';
   lastGridKey = '';
   lastSyncedPhase = engine.phase;
   shownGameOver = false;
@@ -540,7 +551,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-let lastInspectorKey = '';
 let lastGridKey = '';
 let shownGameOver = false;
 
@@ -658,6 +668,14 @@ function syncUI() {
       byKey.set(`${h.lane}:${h.beat}`, h);
     }
 
+    // Update Top 6-Beat LED Strip
+    for (let b = 0; b < seqBeatLeds.length; b++) {
+      const isActive = engine.phase === 'battle' && b === activeBeat;
+      const hasHit = isActive && p.hopper.some((h) => h.beat === b);
+      seqBeatLeds[b].classList.toggle('active', isActive);
+      seqBeatLeds[b].classList.toggle('has-hit', hasHit);
+    }
+
     for (const c of seqCells) {
       const item = byKey.get(`${c.lane}:${c.beat}`);
       const isPlayhead = engine.phase === 'battle' && c.beat === activeBeat;
@@ -685,66 +703,6 @@ function syncUI() {
         c.el.style.removeProperty('--cell-bg');
         c.el.style.removeProperty('--cell-glow');
         c.el.innerHTML = '<span class="seq-dot"></span>';
-      }
-    }
-  }
-
-  // Icon-First Tower Inspector
-  const selTower = p.towers.find((t) => t.id === engine.selectedTowerId);
-  const inspectorKey = selTower
-    ? `${selTower.id}:${selTower.level}:${selTower.kills}:${Math.floor(p.energy >= (engine.getTowerStats(selTower).nextLevelData?.upgradeCost || 9999))}`
-    : 'none';
-
-  if (inspectorKey !== lastInspectorKey) {
-    lastInspectorKey = inspectorKey;
-    elDefensePanel.classList.toggle('has-selection', Boolean(selTower));
-    if (!selTower) {
-      elTowerInspector.innerHTML = '<span class="inspector-empty">⬡ → ⬆ ⚡</span>';
-    } else {
-      const stats = engine.getTowerStats(selTower);
-      const refund = Math.round(selTower.totalInvested * GAME_CONFIG.sellRefundRatio);
-      const next = stats.nextLevelData;
-      const canUpgrade = next && p.energy >= next.upgradeCost;
-
-      elTowerInspector.innerHTML = `
-        <div class="inspector-info">
-          <span class="shape-icon shape-${stats.def.shape}" style="background:${stats.def.color}"></span>
-          <span>Lv${selTower.level}</span>
-          <span class="inspector-gen">+${stats.genPerSec.toFixed(1)}⚡/s</span>
-        </div>
-        <div class="inspector-actions">
-          ${
-            next
-              ? `<button id="btn-upgrade-tower" class="upgrade-btn" ${canUpgrade ? '' : 'disabled'} title="Upgrade Tower (U)">
-                  ⬆ Lv${next.level} · ${next.upgradeCost}⚡
-                 </button>`
-              : `<button class="upgrade-btn" disabled>★ MAX</button>`
-          }
-          <button id="btn-sell-tower" class="sell-btn" title="Sell Tower">🗑 +${refund}⚡</button>
-          <button id="btn-deselect-tower" class="inspector-close-btn" title="Close">✕</button>
-        </div>
-      `;
-
-      const upBtn = document.getElementById('btn-upgrade-tower');
-      if (upBtn) {
-        upBtn.addEventListener('click', () => {
-          engine.upgradeTower('player', selTower.id);
-          syncUI();
-        });
-      }
-      const sellBtn = document.getElementById('btn-sell-tower');
-      if (sellBtn) {
-        sellBtn.addEventListener('click', () => {
-          engine.sellTower('player', selTower.id);
-          syncUI();
-        });
-      }
-      const deselBtn = document.getElementById('btn-deselect-tower');
-      if (deselBtn) {
-        deselBtn.addEventListener('click', () => {
-          engine.selectedTowerId = null;
-          syncUI();
-        });
       }
     }
   }

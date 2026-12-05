@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <div class="app-shell">
@@ -71,13 +71,9 @@
 
     <!-- SLIM BOTTOM COMMAND DECK -->
     <section class="command-deck" id="command-deck" data-mobile-tab="hopper">
-      <!-- LEFT: TOWERS & INSPECTOR -->
+      <!-- LEFT: MAXIMIZED TOWER BUTTONS (Upgrade/Sell lives right on the map!) -->
       <div class="deck-panel defense-panel">
         <div class="tower-row" id="tower-buttons"></div>
-
-        <div class="inspector-bar" id="tower-inspector">
-          <span class="inspector-empty">⬡ → ⬆ ⚡</span>
-        </div>
 
         <!-- Landscape-only quick Hopper drawer & Play button -->
         <div class="landscape-quick-actions" id="landscape-quick-actions">
@@ -86,13 +82,10 @@
         </div>
       </div>
 
-      <!-- RIGHT: TIME-STEP SEQUENCER HOPPER -->
+      <!-- RIGHT: STEP SEQUENCER HOPPER -->
       <div class="deck-panel hopper-panel" id="hopper-panel">
         <div class="seq-toolbar">
           <div class="unit-palette" id="unit-palette"></div>
-          <div class="rps-mini" title="Rock Paper Scissors: Striker > Breaker > Bulwark > Striker">
-            <span style="color:#38bdf8">▲</span>›<span style="color:#e879f9">◆</span>›<span style="color:#fb923c">⬡</span>›<span style="color:#38bdf8">▲</span>
-          </div>
           <div class="seq-actions">
             <div class="slot-group" id="slot-group">
               <span id="hopper-count-badge" class="slot-count">0/3</span>
@@ -110,6 +103,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=11"></script>
+  <script type="module" src="src/main.js?v=12"></script>
 </body>
 </html>

@@ -51,6 +51,50 @@ class SoundEngine {
     this.playTone({ freq: 340, endFreq: 460, duration: 0.06, type: 'square', gain: 0.04 });
   }
 
+  // Musical step-sequencer beat clock pulse (subtle kick on 0/3, crisp tick on off-beats)
+  seqBeatPulse(beatIndex, hasUnits = false) {
+    const isDownbeat = beatIndex % 3 === 0;
+    if (isDownbeat) {
+      this.playTone({
+        freq: hasUnits ? 135 : 110,
+        endFreq: 48,
+        duration: 0.11,
+        type: 'sine',
+        gain: hasUnits ? 0.085 : 0.045,
+      });
+    } else {
+      this.playTone({
+        freq: hasUnits ? 760 : 620,
+        endFreq: 420,
+        duration: 0.032,
+        type: 'triangle',
+        gain: hasUnits ? 0.035 : 0.018,
+      });
+    }
+  }
+
+  // Lane-pitched harmonic synth note per unit type (pentatonic chord across North/Center/South!)
+  seqUnitNote(unitId, lane, isPreview = false) {
+    // Lane 0 (North) = High, Lane 1 (Center) = Mid, Lane 2 (South) = Low
+    const scaleByUnit = {
+      striker: [659.25, 523.25, 392.0], // E5, C5, G4 — bright pluck
+      breaker: [587.33, 440.0, 329.63], // D5, A4, E4 — crisp chime
+      bulwark: [261.63, 196.0, 146.83], // C4, G3, D3 — warm bass hit
+    };
+    const waveType = unitId === 'striker' ? 'triangle' : unitId === 'breaker' ? 'sine' : 'sawtooth';
+    const freqs = scaleByUnit[unitId] || scaleByUnit.striker;
+    const freq = freqs[Math.max(0, Math.min(2, lane))];
+    const gain = isPreview ? 0.05 : unitId === 'bulwark' ? 0.055 : 0.065;
+    const duration = unitId === 'bulwark' ? 0.15 : 0.11;
+    this.playTone({
+      freq,
+      endFreq: unitId === 'bulwark' ? freq * 0.88 : freq * 1.01,
+      duration,
+      type: waveType,
+      gain,
+    });
+  }
+
   launchHopper() {
     this.playTone({ freq: 180, endFreq: 640, duration: 0.22, type: 'sawtooth', gain: 0.07 });
   }

@@ -322,41 +322,50 @@ body {
   border-color: rgba(245, 158, 11, 0.45);
 }
 
-/* GEOMETRIC SHAPE ICONS */
+/* GEOMETRIC SHAPE ICONS (wider, chunkier silhouettes without adding vertical height!) */
 .shape-icon {
   display: inline-block;
-  width: 13px;
-  height: 13px;
+  width: 20px;
+  height: 14px;
   flex-shrink: 0;
 }
 
 .shape-lg {
-  width: 16px;
+  width: 28px;
   height: 16px;
 }
 
-.shape-square { border-radius: 2px; }
-.shape-octagon { clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%); }
+.shape-tower {
+  width: 28px;
+  height: 28px;
+}
+
+.shape-square { border-radius: 3px; }
+.shape-octagon { clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%); }
 .shape-triangle { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
 .shape-diamond { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
-.shape-hexagon { clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0% 50%); }
+.shape-hexagon { clip-path: polygon(22% 0%, 78% 0%, 100% 50%, 78% 100%, 22% 100%, 0% 50%); }
 
-/* ICON-FIRST TOWERS PANEL */
+/* MAXIMIZED TOWER BUTTONS (fills entire bottom-left panel!) */
 .tower-row {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 8px;
+  height: 100%;
 }
 
 .tower-chip {
   background: var(--panel-alt);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  height: 44px;
-  padding: 0 8px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  height: 100%;
+  min-height: 72px;
+  padding: 8px 10px;
   color: var(--text);
   cursor: pointer;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -376,6 +385,10 @@ body {
 
 .tower-chip.cant-afford {
   opacity: 0.45;
+}
+
+.tower-chip .chip-cost {
+  font-size: 14px;
 }
 
 .chip-cost {
@@ -469,13 +482,14 @@ body {
 }
 
 .unit-palette {
-  display: flex;
-  align-items: center;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
 .unit-group {
-  display: inline-flex;
+  display: flex;
   align-items: stretch;
   border-radius: 8px;
   overflow: hidden;
@@ -490,15 +504,17 @@ body {
 }
 
 .unit-pill {
+  flex: 1 1 auto;
   background: transparent;
   border: none;
   height: 32px;
-  padding: 0 8px;
+  padding: 0 10px;
   color: var(--text);
   cursor: grab;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 7px;
   transition: background 0.14s, opacity 0.14s;
 }
 
@@ -708,12 +724,38 @@ body {
   cursor: not-allowed;
 }
 
-/* 3 x 6 TIME-STEP GRID */
+/* 3 x 6 STEP-SEQUENCER GRID + TOP BEAT LED STRIP */
 .seq-grid {
   display: grid;
   grid-template-columns: 12px repeat(6, 1fr);
   gap: 5px;
   align-items: center;
+}
+
+.seq-led-spacer {
+  height: 6px;
+}
+
+.seq-beat-led {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  transition: background 0.1s, box-shadow 0.1s, transform 0.1s;
+}
+
+.seq-beat-led.downbeat {
+  background: rgba(148, 163, 184, 0.3);
+}
+
+.seq-beat-led.active {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+  transform: scaleY(1.35);
+}
+
+.seq-beat-led.active.has-hit {
+  background: #fde047;
+  box-shadow: 0 0 12px #fde047;
 }
 
 .seq-lane-bar {
@@ -768,7 +810,12 @@ body {
 
 .seq-cell.playhead {
   border-color: #ffffff;
-  box-shadow: 0 0 12px rgba(255, 255, 255, 0.55);
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.65);
+}
+
+.seq-cell.playhead.filled {
+  transform: scale(1.06);
+  filter: brightness(1.35);
 }
 
 .seq-cell.deployed {
@@ -1001,37 +1048,20 @@ body {
   }
 
   .tower-chip {
-    height: 38px;
-  }
-
-  .inspector-bar {
-    flex: 1 1 auto;
+    flex-direction: row;
     min-height: 38px;
-    padding: 3px 8px;
+    height: 38px;
+    padding: 0 8px;
+    gap: 6px;
   }
 
-  .defense-panel.has-selection .tower-row {
-    display: none;
+  .tower-chip .shape-tower {
+    width: 18px;
+    height: 18px;
   }
 
-  .defense-panel:not(.has-selection) .inspector-bar {
-    display: none;
-  }
-
-  .inspector-close-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: #1e293b;
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 6px;
-    width: 30px;
-    height: 30px;
+  .tower-chip .chip-cost {
     font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-    flex-shrink: 0;
   }
 
   .landscape-quick-actions {
