@@ -12,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=14';
-import { sfx } from './audio.js?v=14';
+} from './config.js?v=15';
+import { sfx } from './audio.js?v=15';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -95,24 +95,29 @@ function createSideState(side) {
 export class GameEngine {
   constructor(difficultyId = 'normal') {
     this.difficultyId = difficultyId;
+    this.mode = 'solo'; // 'solo' | 'pvp_host' | 'pvp_guest'
+    this.localSide = 'player'; // 'player' for solo & host; 'ai' for guest
     this.paths = buildConnectedPaths();
-    this.reset(difficultyId);
+    this.reset(difficultyId, 'solo');
   }
 
-  reset(difficultyId = this.difficultyId) {
+  reset(difficultyId = this.difficultyId, mode = this.mode) {
     this.difficultyId = difficultyId;
+    this.mode = mode;
+    this.localSide = mode === 'pvp_guest' ? 'ai' : 'player';
     this.difficulty = DIFFICULTIES[difficultyId] || DIFFICULTIES.normal;
     this.time = 0;
     this.speed = 1;
     this.paused = false;
     this.winner = null;
 
-    // Round state machine: 'prep' -> 'battle' -> 'intermission' -> 'prep'
+    // Round/Wave state machine: 'prep' -> 'battle' -> 'intermission' -> 'prep'
     this.round = 1;
     this.phase = 'prep';
     this.phaseTimer = 0;
     this.waveElapsed = 0;
     this.lastSeqBeat = -1;
+    this.ready = { player: false, ai: false };
     this.bannerText = 'WAVE 1';
     this.bannerTimer = 1.4;
 
@@ -130,18 +135,36 @@ export class GameEngine {
     this.floatTexts = [];
     this.clashFlashes = [];
 
-    // Player UI interaction state
+    // Local UI interaction state
     this.selectedBuildTower = 'pulse';
     this.selectedTowerId = null;
-    this.selectedTargetLane = 1; // 0 = North, 1 = Center, 2 = South
+    this.selectedTargetLane = 1;
     this.hoverPadId = null;
 
     this.aiTimer = 0.8;
     this.aiPreparedRound = 0;
     this.screenShake = 0;
 
-    // Have AI pre-load its Round 1 Hopper during Prep
-    this.aiPrepareRoundHopper();
+    // Only pre-load AI Hopper in Solo mode!
+    if (this.mode === 'solo') {
+      this.aiPrepareRoundHopper();
+    }
+  }
+
+  isPvP() {
+    return this.mode === 'pvp_host' || this.mode === 'pvp_guest';
+  }
+
+  toggleReady(side) {
+    if (this.winner || this.phase !== 'prep') return false;
+    if (this.mode === 'solo') {
+      return this.startBattleRound();
+    }
+    this.ready[side] = !this.ready[side];
+    if (this.ready.player && this.ready.ai) {
+      this.startBattleRound();
+    }
+    return true;
   }
 
   getOpponent(side) {
@@ -176,7 +199,7 @@ export class GameEngine {
     }
     const sendBonus = s.sendIncomeBonus;
     const rawTotal = base + towerGen + sendBonus;
-    const mult = side === 'ai' ? this.difficulty.aiIncomeMult : 1.0;
+    const mult = !this.isPvP() && side === 'ai' ? this.difficulty.aiIncomeMult : 1.0;
     return {
       base,
       towerGen,
@@ -223,7 +246,7 @@ export class GameEngine {
     s.towers.push(tower);
 
     this.spawnParticles(tower.x, tower.y, def.color, 10, 80);
-    if (side === 'player') {
+    if (side === this.localSide) {
       sfx.placeTower();
     }
     return true;
@@ -246,7 +269,7 @@ export class GameEngine {
 
     this.spawnParticles(tower.x, tower.y, stats.def.accent, 16, 110);
     this.addFloatText(tower.x, tower.y - 18, `LV ${tower.level} +⚡`, '#fde047');
-    if (side === 'player') sfx.upgradeTower();
+    if (side === this.localSide) sfx.upgradeTower();
     return true;
   }
 
@@ -263,7 +286,7 @@ export class GameEngine {
     if (pad) pad.towerId = null;
     s.towers.splice(idx, 1);
 
-    if (side === 'player' && this.selectedTowerId === towerId) {
+    if (side === this.localSide && this.selectedTowerId === towerId) {
       this.selectedTowerId = null;
     }
     this.addFloatText(tower.x, tower.y - 12, `+${refund}⚡`, '#86efac');
@@ -294,7 +317,7 @@ export class GameEngine {
       '#38bdf8',
       1.3
     );
-    if (side === 'player') sfx.upgradeTower();
+    if (side === this.localSide) sfx.upgradeTower();
     return true;
   }
 
@@ -324,7 +347,7 @@ export class GameEngine {
       uDef.color,
       1.3
     );
-    if (side === 'player') sfx.upgradeTower();
+    if (side === this.localSide) sfx.upgradeTower();
     return true;
   }
 
@@ -458,12 +481,12 @@ export class GameEngine {
     return true;
   }
 
-  // Lock both hoppers and start the Battle Phase for this wave!
+    // Lock both hoppers and start the Battle Phase for this wave!
   startBattleRound() {
     if (this.winner || this.phase !== 'prep') return false;
 
-    // Make sure AI has prepared its hopper for this wave
-    if (this.aiPreparedRound !== this.round) {
+    // Make sure AI has prepared its hopper in Solo mode
+    if (this.mode === 'solo' && this.aiPreparedRound !== this.round) {
       this.aiPrepareRoundHopper();
     }
 
@@ -471,6 +494,7 @@ export class GameEngine {
     this.phaseTimer = 0;
     this.waveElapsed = 0;
     this.lastSeqBeat = -1;
+    this.ready = { player: false, ai: false };
     this.bannerText = `WAVE ${this.round}`;
     this.bannerTimer = 1.3;
 
@@ -575,8 +599,8 @@ export class GameEngine {
 
     this.units.push(unit);
     this.spawnParticles(s.core.x, s.core.y, def.color, 7, 65);
-    if (ownerSide === 'player') {
-      s.core.beatPulse = 1;
+    s.core.beatPulse = 1;
+    if (ownerSide === this.localSide) {
       sfx.seqUnitNote(item.unitId, item.lane, false);
     }
   }
@@ -610,14 +634,58 @@ export class GameEngine {
     this.round += 1;
     this.phase = 'prep';
     this.phaseTimer = 0;
+    this.ready = { player: false, ai: false };
     this.bannerText = `WAVE ${this.round}`;
     this.bannerTimer = 1.4;
-    this.aiPrepareRoundHopper();
+    if (this.mode === 'solo') {
+      this.aiPrepareRoundHopper();
+    }
   }
 
   step(dtRaw) {
     if (this.paused || this.winner) return;
     const dt = Math.min(dtRaw, 0.05) * this.speed;
+
+    // Guest client runs smooth local visual interpolation while Host drives authoritative simulation
+    if (this.mode === 'pvp_guest') {
+      this.time += dt;
+      this.screenShake = Math.max(0, this.screenShake - dt * 16);
+      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+      this.updateEffects(dt);
+      if (this.phase === 'battle') {
+        this.waveElapsed += dt;
+        const curBeat = Math.floor(this.waveElapsed / GAME_CONFIG.beatIntervalSec);
+        if (curBeat > this.lastSeqBeat && curBeat < GAME_CONFIG.hopperBeats) {
+          this.lastSeqBeat = curBeat;
+          const myHas = this.sides.ai.hopper.some((h) => h.beat === curBeat);
+          sfx.seqBeatPulse(curBeat, myHas);
+          if (myHas) {
+            for (const h of this.sides.ai.hopper) {
+              if (h.beat === curBeat) sfx.seqUnitNote(h.unitId, h.lane, false);
+            }
+          }
+          this.sides.ai.core.beatPulse = Math.max(this.sides.ai.core.beatPulse || 0, myHas ? 1 : 0.45);
+        }
+        // Gentle client-side extrapolation between 20Hz host snapshots
+        for (const u of this.units) {
+          if (u.clashing) continue;
+          const pathObj = this.paths[u.lane];
+          const isPlayer = u.owner === 'player';
+          const moveStep = u.speed * u.slowFactor * dt;
+          u.dist = Math.max(20, Math.min(pathObj.totalLen - 20, u.dist + (isPlayer ? moveStep : -moveStep)));
+          const sample = samplePath(pathObj, u.dist, !isPlayer);
+          u.x = sample.x;
+          u.y = sample.y;
+          u.angle = sample.angle;
+        }
+      }
+      for (const side of ['player', 'ai']) {
+        this.sides[side].core.hitFlash = Math.max(0, this.sides[side].core.hitFlash - dt * 3);
+        this.sides[side].core.beatPulse = Math.max(0, (this.sides[side].core.beatPulse || 0) - dt * 3.8);
+      }
+      return;
+    }
+
     this.time += dt;
     this.screenShake = Math.max(0, this.screenShake - dt * 16);
     this.bannerTimer = Math.max(0, this.bannerTimer - dt);
@@ -625,9 +693,11 @@ export class GameEngine {
     // Visual effects always decay smoothly across all phases
     this.updateEffects(dt);
 
-    // Phase state machine — Prep waits calmly for manual Start Wave!
+    // Phase state machine — Prep waits calmly for manual Start Wave / Dual Ready!
     if (this.phase === 'prep') {
-      this.updateAIPrepDefense(dt);
+      if (this.mode === 'solo') {
+        this.updateAIPrepDefense(dt);
+      }
       return;
     }
 
@@ -688,8 +758,10 @@ export class GameEngine {
       }
     }
 
-    // 2. Reactive AI mid-round tower defense!
-    this.updateAIBattleDefense(dt);
+    // 2. Reactive AI mid-round tower defense (Solo mode only!)
+    if (this.mode === 'solo') {
+      this.updateAIBattleDefense(dt);
+    }
 
     // 3. Detect & Resolve Head-On RPS Unit Clashes on each lane
     this.updateUnitClashes(dt);
@@ -1204,5 +1276,181 @@ export class GameEngine {
         this.placeTower('ai', open[0].id, type);
       }
     }
+  }
+
+  // Host -> Guest compact state snapshot (hides Host's secret Prep hopper from Guest!)
+  serializeForGuest() {
+    const packSide = (sideName, hideHopper) => {
+      const s = this.sides[sideName];
+      return {
+        hp: s.hp,
+        maxHp: s.maxHp,
+        energy: Math.round(s.energy * 10) / 10,
+        sendIncomeBonus: Math.round(s.sendIncomeBonus * 100) / 100,
+        kills: s.kills,
+        clashWins: s.clashWins,
+        sentCount: s.sentCount,
+        slotLevel: s.slotLevel,
+        unitTiers: { ...s.unitTiers },
+        hitFlash: Math.round((s.core.hitFlash || 0) * 100) / 100,
+        beatPulse: Math.round((s.core.beatPulse || 0) * 100) / 100,
+        towers: s.towers.map((t) => ({
+          id: t.id,
+          side: t.side,
+          padId: t.padId,
+          type: t.type,
+          level: t.level,
+          x: t.x,
+          y: t.y,
+          angle: Math.round(t.angle * 100) / 100,
+          buildTimer: Math.round((t.buildTimer || 0) * 100) / 100,
+          recoil: Math.round((t.recoil || 0) * 100) / 100,
+          empTimer: Math.round((t.empTimer || 0) * 100) / 100,
+          totalInvested: t.totalInvested,
+          kills: t.kills,
+          genPulse: Math.round((t.genPulse || 0) * 100) / 100,
+        })),
+        hopper: hideHopper
+          ? []
+          : s.hopper.map((h) => ({
+              id: h.id,
+              unitId: h.unitId,
+              lane: h.lane,
+              beat: h.beat,
+              cost: h.cost,
+              deployed: Boolean(h.deployed),
+            })),
+        hopperCount: s.hopper.length,
+      };
+    };
+
+    return {
+      round: this.round,
+      phase: this.phase,
+      waveElapsed: Math.round(this.waveElapsed * 100) / 100,
+      winner: this.winner,
+      ready: { ...this.ready },
+      bannerText: this.bannerText,
+      bannerTimer: Math.round(this.bannerTimer * 100) / 100,
+      sides: {
+        player: packSide('player', this.phase === 'prep'),
+        ai: packSide('ai', false),
+      },
+      units: this.units.map((u) => ({
+        id: u.id,
+        owner: u.owner,
+        type: u.type,
+        lane: u.lane,
+        dist: Math.round(u.dist * 10) / 10,
+        x: Math.round(u.x * 10) / 10,
+        y: Math.round(u.y * 10) / 10,
+        angle: Math.round(u.angle * 100) / 100,
+        hp: Math.round(u.hp),
+        maxHp: u.maxHp,
+        speed: u.speed,
+        radius: u.radius,
+        slowTimer: Math.round((u.slowTimer || 0) * 10) / 10,
+        slowFactor: u.slowFactor,
+        hitFlash: Math.round((u.hitFlash || 0) * 100) / 100,
+        tier: u.tier || 1,
+        clashing: Boolean(u.clashing),
+      })),
+      projectiles: this.projectiles.map((p) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y),
+        type: p.type,
+        color: p.color,
+      })),
+      beams: this.beams.map((b) => ({
+        x1: Math.round(b.x1),
+        y1: Math.round(b.y1),
+        x2: Math.round(b.x2),
+        y2: Math.round(b.y2),
+        color: b.color,
+        alpha: Math.round(b.alpha * 100) / 100,
+      })),
+      explosions: this.explosions.map((e) => ({
+        x: Math.round(e.x),
+        y: Math.round(e.y),
+        radius: Math.round(e.radius),
+        maxRadius: e.maxRadius,
+        color: e.color,
+        alpha: Math.round(e.alpha * 100) / 100,
+      })),
+      clashFlashes: this.clashFlashes.map((c) => ({
+        x: Math.round(c.x),
+        y: Math.round(c.y),
+        color: c.color,
+        radius: c.radius,
+        alpha: Math.round(c.alpha * 100) / 100,
+      })),
+    };
+  }
+
+  // Apply authoritative Host snapshot on Guest client
+  applyHostSnapshot(snap) {
+    if (!snap) return;
+    const prevPhase = this.phase;
+    const prevWinner = this.winner;
+    const prevMyHp = this.sides.ai.hp;
+
+    this.round = snap.round;
+    this.phase = snap.phase;
+    this.waveElapsed = snap.waveElapsed;
+    this.winner = snap.winner;
+    this.ready = { ...snap.ready };
+    this.bannerText = snap.bannerText;
+    this.bannerTimer = snap.bannerTimer;
+
+    if (prevPhase !== 'battle' && this.phase === 'battle') {
+      this.lastSeqBeat = -1;
+      sfx.roundStart();
+    } else if (prevPhase === 'battle' && this.phase === 'intermission') {
+      sfx.roundClear();
+    }
+    if (!prevWinner && this.winner) {
+      sfx.gameOver(this.winner === this.localSide);
+    }
+
+    for (const sideName of ['player', 'ai']) {
+      const dst = this.sides[sideName];
+      const src = snap.sides[sideName];
+      dst.hp = src.hp;
+      dst.maxHp = src.maxHp;
+      dst.energy = src.energy;
+      dst.sendIncomeBonus = src.sendIncomeBonus;
+      dst.kills = src.kills;
+      dst.clashWins = src.clashWins;
+      dst.sentCount = src.sentCount;
+      dst.slotLevel = src.slotLevel;
+      dst.unitTiers = { ...src.unitTiers };
+      dst.core.hitFlash = Math.max(dst.core.hitFlash || 0, src.hitFlash || 0);
+      dst.core.beatPulse = Math.max(dst.core.beatPulse || 0, src.beatPulse || 0);
+      dst.towers = src.towers;
+      dst.hopper = src.hopper;
+
+      // Sync pad occupancy map
+      for (const pad of dst.pads) pad.towerId = null;
+      for (const t of dst.towers) {
+        const pad = dst.pads.find((p) => p.id === t.padId);
+        if (pad) pad.towerId = t.id;
+      }
+    }
+
+    if (this.sides.ai.hp < prevMyHp) {
+      this.screenShake = 7;
+      sfx.coreHit(true);
+    }
+
+    // Clear selected tower if it was sold/removed
+    if (this.selectedTowerId && !this.sides.ai.towers.some((t) => t.id === this.selectedTowerId)) {
+      this.selectedTowerId = null;
+    }
+
+    this.units = snap.units;
+    this.projectiles = snap.projectiles;
+    this.beams = snap.beams;
+    this.explosions = snap.explosions;
+    this.clashFlashes = snap.clashFlashes;
   }
 }

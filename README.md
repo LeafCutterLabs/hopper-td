@@ -6,10 +6,11 @@ A playable **round-based, two-way, three-path tower defense** web game built wit
 
 ## Core Mechanics
 
-- **Connected 3-Path Battlefield:** Units originate directly from **Your Core (Left)** and march along **North (P1)**, **Center (P2)**, or **South (P3)** toward the **AI Core (Right)**—while the AI's units march from its Core along the exact same three paths in the opposite direction.
-- **Round-Based Flow (Prep → Battle):**
-  - **Prep Phase (15s or Start Early):** Load up to 6 units into your **Round Hopper**, assigning each to **North**, **Center**, or **South** (or click the midline path pills directly).
-  - **Battle Phase (Hopper Locked!):** Both Hoppers lock for the round and deploy units out of each Core. You cannot add more units mid-round, **but you can actively build, upgrade, and sell towers during the round** to reinforce any weak lane!
+- **Solo vs. AI or Live 2-Player WebRTC (`?room=XXXX`):** Play Solo immediately, or tap **`👥`** to generate a shareable room link (e.g. `https://leafcutterlabs.github.io/hopper-td/?room=K7M9`). Both players always play on the left side (Guest view mirrors automatically), program their sequencers in secret, and tap **`▶`** (Ready) to launch waves simultaneously.
+- **3×6 Musical Step-Sequencer Hopper:** Program units across 3 color-coded lane tracks (Cyan / Violet / Emerald) × 6 time beats (`0.72s` intervals) by tapping or dragging chips. Each beat plays a harmonic lane-pitched synth note with a sweeping 6-LED playhead.
+- **Independent Unit Tiers (`I → IV`) & 5-Level Slot Capacity (`3 → 5 → 7 → 9 → 12`):** Upgrade individual unit types (`▲`, `◆`, `⬡`) or expand your Hopper slot count right from the sequencer bar.
+- **On-Map Tower Controls:** Tap any built tower to pop its on-map controls—**`⬆` Up to upgrade** (+combat & `+⚡/s` generator) and **`⬇` Down to sell** (70% refund).
+- **Mobile-First Rotation Support:** Portrait mode locks cleanly to your half of the map above the 3×6 sequencer; rotating to landscape expands the full two-sided battlefield edge-to-edge (add to Home Screen on iOS for true full screen).
 - **Rock-Paper-Scissors Head-On Clashes:** When opposing units meet on a path, they duel using RPS counter multipliers (**1.55×** counter damage vs **0.70×** resisted):
   - **▲ Striker (`24⚡`)** beats **◆ Breaker**
   - **◆ Breaker (`28⚡`)** beats **⬡ Bulwark** *(plus emits EMP pulses that slow nearby enemy towers)*

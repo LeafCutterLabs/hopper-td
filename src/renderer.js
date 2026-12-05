@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=14';
+} from './config.js?v=15';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -37,6 +37,7 @@ export class GameRenderer {
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
     // Responsive camera state (desktop always uses full 1:1 view; mobile can zoom/pan!)
     this.viewMode = 'full'; // 'full' | 'base' | 'enemy' | 'custom'
+    this.mirrorX = false; // true for PvP Guest so they ALWAYS play on the Left!
     this.camX = 0; // left world X visible
     this.camSpanW = CANVAS_W; // world width currently visible
     this.targetCamX = 0;
@@ -107,8 +108,9 @@ export class GameRenderer {
     const lx = clientX - rect.left;
     const ly = clientY - rect.top;
     const { scale, offsetX, offsetY } = this.getTransform();
+    const rawX = this.camX + (lx - offsetX) / scale;
     return {
-      x: this.camX + (lx - offsetX) / scale,
+      x: this.mirrorX ? CANVAS_W - rawX : rawX,
       y: (ly - offsetY) / scale,
     };
   }
@@ -138,6 +140,11 @@ export class GameRenderer {
     ctx.fillStyle = '#070b14';
     ctx.fillRect(0, 0, cssW, cssH);
 
+    // Sync Guest horizontal mirror automatically from engine.localSide!
+    this.mirrorX = engine.localSide === 'ai';
+    const localSide = engine.localSide || 'player';
+    const remoteSide = localSide === 'player' ? 'ai' : 'player';
+
     // Clip to visible world viewport & apply camera transform
     ctx.save();
     ctx.beginPath();
@@ -152,14 +159,20 @@ export class GameRenderer {
       ctx.translate(sx, sy);
     }
 
-    // 1. Unified Battlefield Background (Player Left Half vs AI Right Half)
+    // Mirror world horizontally for PvP Guest so Guest ALWAYS sees themselves on the Left!
+    if (this.mirrorX) {
+      ctx.translate(CANVAS_W, 0);
+      ctx.scale(-1, 1);
+    }
+
+    // 1. Unified Battlefield Background (Local Left Half in Cyan vs Opponent Right Half in Coral)
     ctx.fillStyle = '#090e1a';
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // Subtle territory tints
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.045)';
+    // Subtle territory tints (account for mirrorX so Left is ALWAYS cyan, Right ALWAYS coral!)
+    ctx.fillStyle = this.mirrorX ? 'rgba(251, 113, 133, 0.045)' : 'rgba(56, 189, 248, 0.045)';
     ctx.fillRect(0, 0, MID_X, CANVAS_H);
-    ctx.fillStyle = 'rgba(251, 113, 133, 0.045)';
+    ctx.fillStyle = this.mirrorX ? 'rgba(56, 189, 248, 0.045)' : 'rgba(251, 113, 133, 0.045)';
     ctx.fillRect(MID_X, 0, MID_X, CANVAS_H);
 
     // Tactical grid
@@ -185,13 +198,13 @@ export class GameRenderer {
     // 3. Connected 3 Paths (animated marching ants, no path text pills!)
     this.drawConnectedPaths(ctx, engine);
 
-    // 4. Tower Build Pads on Both Halves
-    this.drawPads(ctx, engine, engine.sides.player, true);
-    this.drawPads(ctx, engine, engine.sides.ai, false);
+    // 4. Tower Build Pads on Both Halves (localSide is ALWAYS interactive!)
+    this.drawPads(ctx, engine, engine.sides[localSide], true);
+    this.drawPads(ctx, engine, engine.sides[remoteSide], false);
 
-    // 5. Player Core (Left) & AI Core (Right)
-    this.drawCore(ctx, engine.sides.player, '#22d3ee');
-    this.drawCore(ctx, engine.sides.ai, '#fb7185');
+    // 5. Local Core (Left, Cyan) & Opponent Core (Right, Coral)
+    this.drawCore(ctx, engine.sides[localSide], '#22d3ee');
+    this.drawCore(ctx, engine.sides[remoteSide], '#fb7185');
 
     // 6. Range Previews
     this.drawRangeOverlays(ctx, engine);
@@ -203,17 +216,17 @@ export class GameRenderer {
       }
     }
 
-    // 7b. On-Map Upgrade Badge above selected player tower (tap again to upgrade!)
+    // 7b. On-Map Upgrade & Sell Pills around selected local tower
     if (engine.selectedTowerId) {
-      const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
+      const selTower = engine.sides[localSide].towers.find((t) => t.id === engine.selectedTowerId);
       if (selTower) {
         this.drawSelectedUpgradePill(ctx, engine, selTower);
       }
     }
 
-    // 8. Units (Player marching right, AI marching left, clashing head-on!)
+    // 8. Units (localSide always drawn in Cyan ring, opponent in Coral ring!)
     for (const unit of engine.units) {
-      this.drawUnit(ctx, unit);
+      this.drawUnit(ctx, unit, localSide);
     }
 
     // 9. Beams, Projectiles, Explosions, Clash Flashes
@@ -281,16 +294,18 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 11. Floating Texts
+    // 11. Floating Texts (un-flip locally when mirrorX so text is always upright!)
     ctx.font = '800 12px "Inter", system-ui, sans-serif';
     ctx.textAlign = 'center';
     for (const ft of engine.floatTexts) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / ft.maxLife));
+      ctx.translate(ft.x, ft.y);
+      if (this.mirrorX) ctx.scale(-1, 1);
       ctx.fillStyle = '#090e1a';
-      ctx.fillText(ft.text, ft.x + 1, ft.y + 1);
+      ctx.fillText(ft.text, 1, 1);
       ctx.fillStyle = ft.color;
-      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.fillText(ft.text, 0, 0);
       ctx.restore();
     }
 
@@ -369,7 +384,7 @@ export class GameRenderer {
         interactive &&
         !occupied &&
         engine.selectedBuildTower &&
-        engine.canPlaceTower('player', pad.id, engine.selectedBuildTower);
+        engine.canPlaceTower(engine.localSide, pad.id, engine.selectedBuildTower);
 
       ctx.save();
       ctx.fillStyle = occupied
@@ -440,20 +455,26 @@ export class GameRenderer {
     ctx.fill();
 
     ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.translate(x, y);
+    if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 15px "Inter", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(sideState.hp), x, y);
+    ctx.fillText(String(sideState.hp), 0, 0);
+    ctx.restore();
     ctx.restore();
   }
 
   drawRangeOverlays(ctx, engine) {
+    const localSide = engine.localSide || 'player';
+    const localState = engine.sides[localSide];
     if (engine.hoverPadId && engine.selectedBuildTower) {
-      const pad = engine.sides.player.pads.find((p) => p.id === engine.hoverPadId);
+      const pad = localState.pads.find((p) => p.id === engine.hoverPadId);
       if (pad && pad.towerId === null) {
         const def = TOWERS[engine.selectedBuildTower];
-        const canAfford = engine.sides.player.energy >= def.cost;
+        const canAfford = localState.energy >= def.cost;
         ctx.save();
         ctx.beginPath();
         ctx.arc(pad.wx, pad.wy, def.range, 0, Math.PI * 2);
@@ -468,7 +489,7 @@ export class GameRenderer {
     }
 
     if (engine.selectedTowerId) {
-      const tower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
+      const tower = localState.towers.find((t) => t.id === engine.selectedTowerId);
       if (tower) {
         const stats = engine.getTowerStats(tower);
         ctx.save();
@@ -574,9 +595,10 @@ export class GameRenderer {
   }
 
   drawSelectedUpgradePill(ctx, engine, tower) {
+    const localSide = engine.localSide || 'player';
     const stats = engine.getTowerStats(tower);
     const next = stats.nextLevelData;
-    const canAfford = next && engine.sides.player.energy >= next.upgradeCost;
+    const canAfford = next && engine.sides[localSide].energy >= next.upgradeCost;
     const refund = Math.round(tower.totalInvested * GAME_CONFIG.sellRefundRatio);
 
     // Bigger, thumb-friendly pills on mobile (portrait & landscape); keep crisp compact size on desktop
@@ -605,11 +627,15 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
+    ctx.save();
+    ctx.translate(upX + upW / 2, upCenterY + 0.5);
+    if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = canAfford ? '#090e1a' : next ? '#fda4af' : '#cbd5e1';
     ctx.font = `800 ${isMobile ? 14 : 10.5}px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(upText, upX + upW / 2, upCenterY + 0.5);
+    ctx.fillText(upText, 0, 0);
+    ctx.restore();
 
     // DOWN pill: Sell (always strictly below tower, clamped inside canvas)
     const downText = `⬇ +${refund}⚡`;
@@ -625,20 +651,28 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
+    ctx.save();
+    ctx.translate(downX + downW / 2, downCenterY + 0.5);
+    if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = '#ffe4e6';
-    ctx.fillText(downText, downX + downW / 2, downCenterY + 0.5);
+    ctx.font = `800 ${isMobile ? 14 : 10.5}px "Inter", system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(downText, 0, 0);
+    ctx.restore();
+
     ctx.restore();
   }
 
-  drawUnit(ctx, u) {
+  drawUnit(ctx, u, localSide = 'player') {
     const def = UNITS[u.type];
-    const isPlayer = u.owner === 'player';
+    const isMine = u.owner === localSide;
 
     ctx.save();
     ctx.translate(u.x, u.y);
 
-    // Team aura ring so player vs AI units are instantly distinguishable in head-on clashes!
-    ctx.strokeStyle = isPlayer ? '#22d3ee' : '#fb7185';
+    // Team aura ring: local player ALWAYS Cyan, opponent ALWAYS Coral!
+    ctx.strokeStyle = isMine ? '#22d3ee' : '#fb7185';
     ctx.lineWidth = u.clashing ? 2.4 : 1.7;
     ctx.beginPath();
     ctx.arc(0, 0, u.radius + 3.2, 0, Math.PI * 2);
@@ -676,7 +710,7 @@ export class GameRenderer {
     ctx.fillStyle = 'rgba(9, 14, 26, 0.85)';
     ctx.fillRect(bx, by, bw, bh);
     const ratio = Math.max(0, u.hp / u.maxHp);
-    ctx.fillStyle = isPlayer ? '#38bdf8' : '#fb7185';
+    ctx.fillStyle = isMine ? '#38bdf8' : '#fb7185';
     ctx.fillRect(bx, by, bw * ratio, bh);
 
     // Gold Tier pips below unit when upgraded (Tier II..IV)

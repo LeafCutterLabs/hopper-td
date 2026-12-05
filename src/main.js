@@ -1,14 +1,21 @@
 import {
   CANVAS_H,
   GAME_CONFIG,
-  MID_X,
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=14';
-import { GameEngine } from './game.js?v=14';
-import { GameRenderer } from './renderer.js?v=14';
-import { sfx } from './audio.js?v=14';
+} from './config.js?v=15';
+import { GameEngine } from './game.js?v=15';
+import { GameRenderer } from './renderer.js?v=15';
+import { sfx } from './audio.js?v=15';
+import {
+  RoomConnection,
+  buildRoomUrl,
+  generateRoomCode,
+  readRoomFromUrl,
+  sanitizeRoomCode,
+  setUrlRoomParam,
+} from './net.js?v=15';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -18,9 +25,12 @@ const renderer = new GameRenderer(canvas);
 const elArenaWrap = document.getElementById('arena-wrap');
 const elPlayerEnergy = document.getElementById('player-energy');
 const elPlayerIncome = document.getElementById('player-income');
+const elPvpPill = document.getElementById('pvp-status-pill');
+const elPvpPillText = document.getElementById('pvp-pill-text');
 
 const elUtilityDock = document.getElementById('utility-dock');
 const elBtnMenuToggle = document.getElementById('btn-menu-toggle');
+const elBtnPvp = document.getElementById('btn-pvp');
 const elBtnSpeed = document.getElementById('btn-speed');
 const elBtnPause = document.getElementById('btn-pause');
 const elBtnMute = document.getElementById('btn-mute');
@@ -36,7 +46,6 @@ const elBtnLandscapeStart = document.getElementById('btn-landscape-start');
 const elBtnCloseLsHopper = document.getElementById('btn-close-ls-hopper');
 
 const elTowerButtons = document.getElementById('tower-buttons');
-
 const elHopperPanel = document.getElementById('hopper-panel');
 const elUnitPalette = document.getElementById('unit-palette');
 const elHopperCountBadge = document.getElementById('hopper-count-badge');
@@ -54,13 +63,268 @@ const elBtnPlayAgain = document.getElementById('btn-play-again');
 const elHelpOverlay = document.getElementById('help-overlay');
 const elBtnCloseHelp = document.getElementById('btn-close-help');
 
-// Currently selected unit brush for 1-tap stamping onto the 3x6 sequencer grid
+// 2P Room Modal references
+const elPvpOverlay = document.getElementById('pvp-overlay');
+const elPvpStatusMsg = document.getElementById('pvp-status-msg');
+const elPvpHostBox = document.getElementById('pvp-host-box');
+const elPvpEntryBox = document.getElementById('pvp-entry-box');
+const elPvpRoomCode = document.getElementById('pvp-room-code');
+const elPvpShareUrl = document.getElementById('pvp-share-url');
+const elBtnCreateRoom = document.getElementById('btn-create-room');
+const elBtnShareLink = document.getElementById('btn-share-link');
+const elBtnNewRoom = document.getElementById('btn-new-room');
+const elPvpJoinInput = document.getElementById('pvp-join-input');
+const elBtnJoinRoom = document.getElementById('btn-join-room');
+const elBtnLeavePvp = document.getElementById('btn-leave-pvp');
+const elBtnClosePvp = document.getElementById('btn-close-pvp');
+
+// Selected unit brush & drag state
 let selectedUnitId = 'striker';
+let dragPayload = null;
+let lastGridKey = '';
+let shownGameOver = false;
+let stateSyncAccum = 0;
 
-// Drag state (supports dragging from palette OR reordering existing grid cells!)
-let dragPayload = null; // { kind: 'palette', unitId } | { kind: 'cell', lane, beat }
+// =========================================================
+// 2-PLAYER WEBRTC CONNECTION (PEERJS)
+// =========================================================
+function setPvpModalStatus(text, tone = '') {
+  elPvpStatusMsg.textContent = text;
+  elPvpStatusMsg.className = `pvp-status-msg${tone ? ' ' + tone : ''}`;
+}
 
-// Auto-hiding mobile utility menu
+function broadcastStateNow() {
+  if (engine.mode === 'pvp_host' && net.connected) {
+    net.send({ type: 'state', snap: engine.serializeForGuest() });
+  }
+}
+
+function applyGameAction(side, action) {
+  if (!action) return false;
+  let ok = false;
+  switch (action.kind) {
+    case 'placeTower':
+      ok = engine.placeTower(side, action.padId, action.towerType);
+      break;
+    case 'upgradeTower': {
+      const tower = engine.sides[side].towers.find((t) => t.id === action.towerId);
+      if (tower) {
+        ok = engine.upgradeTower(side, tower.id);
+        if (!ok && side === engine.localSide) {
+          const stats = engine.getTowerStats(tower);
+          if (!stats.nextLevelData) {
+            engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
+          } else {
+            engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
+          }
+        }
+      }
+      break;
+    }
+    case 'sellTower':
+      ok = engine.sellTower(side, action.towerId);
+      break;
+    case 'loadHopper':
+      ok = engine.loadHopper(side, action.unitId, action.lane, action.beat);
+      break;
+    case 'removeHopperAt':
+      ok = engine.removeHopperAt(side, action.lane, action.beat);
+      break;
+    case 'moveHopperCell':
+      ok = engine.moveHopperCell(side, action.fromLane, action.fromBeat, action.toLane, action.toBeat);
+      break;
+    case 'clearHopper':
+      ok = engine.clearHopper(side);
+      break;
+    case 'upgradeUnitTier':
+      ok = engine.upgradeUnitTier(side, action.unitId);
+      break;
+    case 'upgradeSlots':
+      ok = engine.upgradeHopperSlots(side);
+      break;
+    case 'toggleReady':
+      ok = engine.toggleReady(side);
+      break;
+    case 'rematch':
+      engine.reset('normal', engine.mode);
+      elGameOverOverlay.classList.add('hidden');
+      shownGameOver = false;
+      lastGridKey = '';
+      ok = true;
+      break;
+  }
+  return ok;
+}
+
+function dispatchLocalAction(action) {
+  if (engine.mode === 'pvp_guest') {
+    if (!net.connected) return;
+    // Play crisp immediate audio feedback for guest sequencer taps
+    if (action.kind === 'loadHopper') sfx.seqUnitNote(action.unitId, action.lane, true);
+    net.send({ type: 'action', action });
+    return;
+  }
+  applyGameAction(engine.localSide, action);
+  if (engine.mode === 'pvp_host') {
+    broadcastStateNow();
+  }
+  syncUI();
+}
+
+const net = new RoomConnection({
+  onStatus(msg) {
+    setPvpModalStatus(msg);
+  },
+  onConnected(role, code) {
+    setPvpModalStatus(`Connected to room ${code}! Starting 2P match...`, 'ok');
+    elPvpOverlay.classList.add('hidden');
+    elGameOverOverlay.classList.add('hidden');
+    elBtnLeavePvp.classList.remove('hidden');
+    shownGameOver = false;
+    lastGridKey = '';
+
+    if (role === 'host') {
+      engine.reset('normal', 'pvp_host');
+      broadcastStateNow();
+    } else {
+      engine.reset('normal', 'pvp_guest');
+    }
+    if (isPortraitPhone()) setMobileTab('hopper');
+    renderer.resize();
+    syncUI();
+  },
+  onMessage(msg) {
+    if (!msg) return;
+    if (engine.mode === 'pvp_host' && msg.type === 'action') {
+      applyGameAction('ai', msg.action);
+      broadcastStateNow();
+      syncUI();
+    } else if (engine.mode === 'pvp_guest' && msg.type === 'state') {
+      engine.applyHostSnapshot(msg.snap);
+      syncUI();
+    }
+  },
+  onDisconnect(reason) {
+    if (engine.isPvP()) {
+      setPvpModalStatus(reason || 'Opponent disconnected.', 'error');
+      elPvpOverlay.classList.remove('hidden');
+    }
+    syncUI();
+  },
+  onError(errMsg) {
+    setPvpModalStatus(errMsg, 'error');
+    elPvpOverlay.classList.remove('hidden');
+    syncUI();
+  },
+});
+
+function showHostRoomUI(code) {
+  const url = buildRoomUrl(code);
+  setUrlRoomParam(code);
+  elPvpRoomCode.textContent = code;
+  elPvpShareUrl.value = url;
+  elPvpHostBox.classList.remove('hidden');
+  elPvpEntryBox.classList.add('hidden');
+  elBtnLeavePvp.classList.remove('hidden');
+}
+
+function showEntryRoomUI() {
+  elPvpHostBox.classList.add('hidden');
+  elPvpEntryBox.classList.remove('hidden');
+  elBtnLeavePvp.classList.toggle('hidden', !engine.isPvP() && !net.roomCode);
+}
+
+function startHosting(code = generateRoomCode()) {
+  showHostRoomUI(code);
+  net.hostRoom(code);
+  syncUI();
+}
+
+function leavePvpToSolo() {
+  net.disconnect(true);
+  setUrlRoomParam('');
+  engine.reset('normal', 'solo');
+  elPvpOverlay.classList.add('hidden');
+  elGameOverOverlay.classList.add('hidden');
+  showEntryRoomUI();
+  setPvpModalStatus('Share a unique room link—when two players open it, you play live!');
+  lastGridKey = '';
+  shownGameOver = false;
+  renderer.resize();
+  syncUI();
+}
+
+elBtnPvp.addEventListener('click', () => {
+  setMenuOpen(false);
+  if (net.roomCode && net.role === 'host') {
+    showHostRoomUI(net.roomCode);
+  } else {
+    showEntryRoomUI();
+  }
+  elPvpOverlay.classList.remove('hidden');
+});
+
+elPvpPill.addEventListener('click', () => {
+  if (net.roomCode && net.role === 'host') {
+    showHostRoomUI(net.roomCode);
+  } else {
+    showEntryRoomUI();
+  }
+  elPvpOverlay.classList.remove('hidden');
+});
+
+elBtnCreateRoom.addEventListener('click', () => startHosting(generateRoomCode()));
+elBtnNewRoom.addEventListener('click', () => startHosting(generateRoomCode()));
+
+elBtnShareLink.addEventListener('click', async () => {
+  const url = elPvpShareUrl.value;
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: 'Hopper TD — 2P Match',
+        text: `Join my Hopper TD match (Room ${elPvpRoomCode.textContent})`,
+        url,
+      });
+      return;
+    } catch {
+      // fall back to clipboard if user cancels or share unavailable
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    elBtnShareLink.textContent = 'Copied ✓';
+    setTimeout(() => { elBtnShareLink.textContent = 'Share / Copy Link'; }, 1800);
+  } catch {
+    elPvpShareUrl.select();
+    document.execCommand('copy');
+    elBtnShareLink.textContent = 'Copied ✓';
+    setTimeout(() => { elBtnShareLink.textContent = 'Share / Copy Link'; }, 1800);
+  }
+});
+
+elBtnJoinRoom.addEventListener('click', () => {
+  const code = sanitizeRoomCode(elPvpJoinInput.value);
+  if (!code) {
+    setPvpModalStatus('Enter a 4-letter room code to join.', 'error');
+    return;
+  }
+  setUrlRoomParam(code);
+  elBtnLeavePvp.classList.remove('hidden');
+  net.joinRoom(code);
+});
+
+elPvpJoinInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') elBtnJoinRoom.click();
+});
+
+elBtnLeavePvp.addEventListener('click', leavePvpToSolo);
+elBtnClosePvp.addEventListener('click', () => {
+  elPvpOverlay.classList.add('hidden');
+});
+
+// =========================================================
+// AUTO-HIDING MOBILE UTILITY MENU
+// =========================================================
 let menuAutoHideTimer = null;
 
 function setMenuOpen(open) {
@@ -86,7 +350,9 @@ function bumpMenuAutoHide() {
   }
 }
 
-// Build Maximized Icon-First Tower Buttons (Upgrade/Sell handled on-map!)
+// =========================================================
+// DECK & 3x6 STEP SEQUENCER INITIALIZATION
+// =========================================================
 function initTowerButtons() {
   elTowerButtons.innerHTML = '';
   for (const t of TOWER_LIST) {
@@ -108,8 +374,7 @@ function initTowerButtons() {
   }
 }
 
-// Build 1-Line Draggable & Selectable Unit Palette + Individual Unit Tier Upgrade Caps!
-const unitPaletteControls = []; // [{ unit, groupEl, pillBtn, pipsEl, upBtn }]
+const unitPaletteControls = [];
 
 function initUnitPalette() {
   elUnitPalette.innerHTML = '';
@@ -159,8 +424,7 @@ function initUnitPalette() {
     upBtn.textContent = '⬆45';
     upBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      engine.upgradeUnitTier('player', u.id);
-      syncUI();
+      dispatchLocalAction({ kind: 'upgradeUnitTier', unitId: u.id });
     });
 
     groupEl.appendChild(pillBtn);
@@ -170,9 +434,8 @@ function initUnitPalette() {
   }
 }
 
-// Build Top Beat LED Strip + 3 Lanes (Color Bar) x 6 Time-Step Sequencer Grid
-const seqCells = []; // [{ lane, beat, el }]
-const seqBeatLeds = []; // [el, ...]
+const seqCells = [];
+const seqBeatLeds = [];
 
 function clearDragHover() {
   for (const c of seqCells) c.el.classList.remove('drag-over');
@@ -183,7 +446,6 @@ function initSequencerGrid() {
   seqCells.length = 0;
   seqBeatLeds.length = 0;
 
-  // Top 6-Beat LED Indicator Strip (lights up with the sweeping playhead!)
   const spacer = document.createElement('div');
   spacer.className = 'seq-led-spacer';
   elSeqGrid.appendChild(spacer);
@@ -207,29 +469,24 @@ function initSequencerGrid() {
       cell.dataset.beat = String(beat);
       cell.innerHTML = '<span class="seq-dot"></span>';
 
-      // Tap: add selected unit if empty, remove & refund if filled!
       cell.addEventListener('click', () => {
         if (engine.isHopperLocked()) return;
-        const existing = engine.sides.player.hopper.find(
-          (h) => h.lane === lane && h.beat === beat
-        );
+        const myHopper = engine.sides[engine.localSide].hopper;
+        const existing = myHopper.find((h) => h.lane === lane && h.beat === beat);
         if (existing) {
-          engine.removeHopperAt('player', lane, beat);
+          dispatchLocalAction({ kind: 'removeHopperAt', lane, beat });
         } else {
-          engine.loadHopper('player', selectedUnitId, lane, beat);
+          dispatchLocalAction({ kind: 'loadHopper', unitId: selectedUnitId, lane, beat });
         }
-        syncUI();
       });
 
-      // Drag existing unit to reorder timing/lane!
       cell.addEventListener('dragstart', (e) => {
         if (engine.isHopperLocked()) {
           e.preventDefault();
           return;
         }
-        const existing = engine.sides.player.hopper.find(
-          (h) => h.lane === lane && h.beat === beat
-        );
+        const myHopper = engine.sides[engine.localSide].hopper;
+        const existing = myHopper.find((h) => h.lane === lane && h.beat === beat);
         if (!existing) {
           e.preventDefault();
           return;
@@ -254,12 +511,17 @@ function initSequencerGrid() {
         cell.classList.remove('drag-over');
         if (engine.isHopperLocked() || !dragPayload) return;
         if (dragPayload.kind === 'palette') {
-          engine.loadHopper('player', dragPayload.unitId, lane, beat);
+          dispatchLocalAction({ kind: 'loadHopper', unitId: dragPayload.unitId, lane, beat });
         } else if (dragPayload.kind === 'cell') {
-          engine.moveHopperCell('player', dragPayload.lane, dragPayload.beat, lane, beat);
+          dispatchLocalAction({
+            kind: 'moveHopperCell',
+            fromLane: dragPayload.lane,
+            fromBeat: dragPayload.beat,
+            toLane: lane,
+            toBeat: beat,
+          });
         }
         dragPayload = null;
-        syncUI();
       });
 
       cell.addEventListener('dragend', () => {
@@ -273,12 +535,11 @@ function initSequencerGrid() {
   }
 }
 
-// Start Wave (Manual — no countdown timer!)
+// Start Wave / Toggle Ready in 2P
 function triggerStartWave() {
   if (engine.phase !== 'prep') return;
-  engine.startBattleRound();
   elCommandDeck.classList.remove('landscape-hopper-open');
-  syncUI();
+  dispatchLocalAction({ kind: 'toggleReady' });
 }
 
 elBtnStartWave.addEventListener('click', triggerStartWave);
@@ -286,13 +547,11 @@ elBtnMobileStart.addEventListener('click', triggerStartWave);
 elBtnLandscapeStart.addEventListener('click', triggerStartWave);
 
 elBtnClearHopper.addEventListener('click', () => {
-  engine.clearHopper('player');
-  syncUI();
+  dispatchLocalAction({ kind: 'clearHopper' });
 });
 
 elBtnUpgradeSlots.addEventListener('click', () => {
-  engine.upgradeHopperSlots('player');
-  syncUI();
+  dispatchLocalAction({ kind: 'upgradeSlots' });
 });
 
 elBtnLandscapeHopper.addEventListener('click', () => {
@@ -303,8 +562,9 @@ elBtnCloseLsHopper.addEventListener('click', () => {
   elCommandDeck.classList.remove('landscape-hopper-open');
 });
 
-// Icon Utility Controls
+// Utility Controls
 elBtnSpeed.addEventListener('click', () => {
+  if (engine.isPvP()) return;
   engine.speed = engine.speed === 1 ? 2 : 1;
   elBtnSpeed.textContent = `${engine.speed}×`;
   elBtnSpeed.classList.toggle('active', engine.speed === 2);
@@ -312,6 +572,7 @@ elBtnSpeed.addEventListener('click', () => {
 });
 
 elBtnPause.addEventListener('click', () => {
+  if (engine.isPvP()) return;
   engine.paused = !engine.paused;
   elBtnPause.textContent = engine.paused ? '▶' : '⏸';
   elBtnPause.classList.toggle('active', engine.paused);
@@ -328,19 +589,25 @@ elBtnMute.addEventListener('click', () => {
 elBtnHelp.addEventListener('click', () => {
   setMenuOpen(false);
   elHelpOverlay.classList.remove('hidden');
-  engine.paused = true;
+  if (!engine.isPvP()) engine.paused = true;
 });
 
 elBtnCloseHelp.addEventListener('click', () => {
   elHelpOverlay.classList.add('hidden');
-  engine.paused = false;
-  elBtnPause.textContent = '⏸';
-  elBtnPause.classList.remove('active');
+  if (!engine.isPvP()) {
+    engine.paused = false;
+    elBtnPause.textContent = '⏸';
+    elBtnPause.classList.remove('active');
+  }
 });
 
 function restartGame() {
   setMenuOpen(false);
-  engine.reset('normal');
+  if (engine.isPvP()) {
+    dispatchLocalAction({ kind: 'rematch' });
+    return;
+  }
+  engine.reset('normal', 'solo');
   engine.paused = false;
   elBtnPause.textContent = '⏸';
   elBtnPause.classList.remove('active');
@@ -411,29 +678,19 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 handleViewportResize();
 
-// Canvas Tap / Click Interactions:
-// 1st tap on an existing tower selects it (shows range + on-map ⬆ upgrade pill).
-// 2nd tap on that selected tower (or its ⬆ pill) upgrades it right on the map — no speed limit!
-function tryUpgradeSelectedTower(tower) {
-  const upgraded = engine.upgradeTower('player', tower.id);
-  if (!upgraded) {
-    const stats = engine.getTowerStats(tower);
-    if (!stats.nextLevelData) {
-      engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
-    } else {
-      engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
-    }
-  }
-}
-
+// =========================================================
+// CANVAS TAP / CLICK INTERACTIONS (Works seamlessly for Solo, Host, AND mirrored Guest!)
+// =========================================================
 function handleBoardTap(clientX, clientY, isTouch) {
   setMenuOpen(false);
   if (engine.winner) return;
   const pos = renderer.clientToWorld(clientX, clientY);
+  const mySide = engine.localSide;
+  const myState = engine.sides[mySide];
 
-  // Check if tapping the on-map UP (Upgrade) or DOWN (Sell) pills around the selected tower
+  // Check on-map UP (Upgrade) & DOWN (Sell) pills around currently selected local tower
   if (engine.selectedTowerId) {
-    const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
+    const selTower = myState.towers.find((t) => t.id === engine.selectedTowerId);
     if (selTower) {
       const isMobile = isTouch || window.innerWidth <= 920 || window.innerHeight <= 520;
       const hitX = isMobile ? 52 : 34;
@@ -444,50 +701,46 @@ function handleBoardTap(clientX, clientY, isTouch) {
       const downCenterY = Math.min(CANVAS_H - padEdge, selTower.y + offset);
 
       if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - upCenterY) <= hitY) {
-        tryUpgradeSelectedTower(selTower);
-        syncUI();
+        dispatchLocalAction({ kind: 'upgradeTower', towerId: selTower.id });
         return;
       }
       if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - downCenterY) <= hitY) {
-        engine.sellTower('player', selTower.id);
-        syncUI();
+        engine.selectedTowerId = null;
+        dispatchLocalAction({ kind: 'sellTower', towerId: selTower.id });
         return;
       }
     }
   }
 
-  if (pos.x <= MID_X + 20) {
-    const hitRadius = isTouch ? 32 : 22;
-    let closestPad = null;
-    let closestDist = hitRadius;
-    for (const pad of engine.sides.player.pads) {
-      const d = Math.hypot(pos.x - pad.wx, pos.y - pad.wy);
-      if (d <= closestDist) {
-        closestDist = d;
-        closestPad = pad;
-      }
+  // Check local player's own pads (works for both Left Host pads & Right Guest pads automatically!)
+  const hitRadius = isTouch ? 32 : 22;
+  let closestPad = null;
+  let closestDist = hitRadius;
+  for (const pad of myState.pads) {
+    const d = Math.hypot(pos.x - pad.wx, pos.y - pad.wy);
+    if (d <= closestDist) {
+      closestDist = d;
+      closestPad = pad;
     }
-    if (closestPad) {
-      if (closestPad.towerId !== null) {
-        if (engine.selectedTowerId === closestPad.towerId) {
-          // Already selected -> second tap upgrades directly on the map!
-          const tower = engine.sides.player.towers.find((t) => t.id === closestPad.towerId);
-          if (tower) tryUpgradeSelectedTower(tower);
-        } else {
-          // First tap selects it and shows the on-map ⬆ upgrade pill
-          engine.selectedTowerId = closestPad.towerId;
-        }
-        if (isPortraitPhone()) setMobileTab('defense');
-      } else if (engine.selectedBuildTower) {
-        engine.selectedTowerId = null;
-        engine.placeTower('player', closestPad.id, engine.selectedBuildTower);
-      }
-      syncUI();
-      return;
-    }
-    engine.selectedTowerId = null;
-    syncUI();
   }
+  if (closestPad) {
+    if (closestPad.towerId !== null) {
+      if (engine.selectedTowerId === closestPad.towerId) {
+        dispatchLocalAction({ kind: 'upgradeTower', towerId: closestPad.towerId });
+      } else {
+        engine.selectedTowerId = closestPad.towerId;
+        syncUI();
+      }
+      if (isPortraitPhone()) setMobileTab('defense');
+    } else if (engine.selectedBuildTower) {
+      engine.selectedTowerId = null;
+      dispatchLocalAction({ kind: 'placeTower', padId: closestPad.id, towerType: engine.selectedBuildTower });
+    }
+    return;
+  }
+
+  engine.selectedTowerId = null;
+  syncUI();
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -503,13 +756,12 @@ canvas.addEventListener('click', (e) => {
 
 canvas.addEventListener('mousemove', (e) => {
   const pos = renderer.clientToWorld(e.clientX, e.clientY);
+  const myPads = engine.sides[engine.localSide].pads;
   let foundPad = null;
-  if (pos.x <= MID_X) {
-    for (const pad of engine.sides.player.pads) {
-      if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
-        foundPad = pad.id;
-        break;
-      }
+  for (const pad of myPads) {
+    if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
+      foundPad = pad.id;
+      break;
     }
   }
   engine.hoverPadId = foundPad;
@@ -531,20 +783,22 @@ window.addEventListener('keydown', (e) => {
   else if (key === 'w') { selectedUnitId = 'breaker'; syncUI(); }
   else if (key === 'e') { selectedUnitId = 'bulwark'; syncUI(); }
   else if (key === 'u' && engine.selectedTowerId) {
-    engine.upgradeTower('player', engine.selectedTowerId);
-    syncUI();
+    dispatchLocalAction({ kind: 'upgradeTower', towerId: engine.selectedTowerId });
   } else if (key === 't') {
-    engine.upgradeUnitTier('player', selectedUnitId);
-    syncUI();
+    dispatchLocalAction({ kind: 'upgradeUnitTier', unitId: selectedUnitId });
   } else if (e.code === 'Space') {
     e.preventDefault();
     triggerStartWave();
   } else if (e.key === 'Escape') {
     if (!elHelpOverlay.classList.contains('hidden')) {
       elHelpOverlay.classList.add('hidden');
-      engine.paused = false;
-      elBtnPause.textContent = '⏸';
-      elBtnPause.classList.remove('active');
+      if (!engine.isPvP()) {
+        engine.paused = false;
+        elBtnPause.textContent = '⏸';
+        elBtnPause.classList.remove('active');
+      }
+    } else if (!elPvpOverlay.classList.contains('hidden')) {
+      elPvpOverlay.classList.add('hidden');
     } else if (elCommandDeck.classList.contains('landscape-hopper-open')) {
       elCommandDeck.classList.remove('landscape-hopper-open');
     } else if (engine.selectedTowerId) {
@@ -554,9 +808,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-let lastGridKey = '';
-let shownGameOver = false;
-
+// =========================================================
+// UI SYNC
+// =========================================================
 const UNIT_BG_TINT = {
   striker: 'rgba(56, 189, 248, 0.24)',
   breaker: 'rgba(232, 121, 249, 0.24)',
@@ -564,13 +818,39 @@ const UNIT_BG_TINT = {
 };
 
 function syncUI() {
-  const p = engine.sides.player;
-  const pInc = engine.getIncomeBreakdown('player');
+  const mySide = engine.localSide;
+  const oppSide = engine.getOpponent(mySide);
+  const p = engine.sides[mySide];
+  const pInc = engine.getIncomeBreakdown(mySide);
   const locked = engine.isHopperLocked();
+  const isPvp = engine.isPvP();
 
   // Energy Chip
   elPlayerEnergy.textContent = Math.floor(p.energy);
   elPlayerIncome.textContent = `+${pInc.total.toFixed(1)}/s`;
+
+  // 2P Status Pill & Speed/Pause Lock in PvP
+  elBtnPvp.classList.toggle('active', isPvp && net.connected);
+  elBtnSpeed.style.display = isPvp ? 'none' : '';
+  elBtnPause.style.display = isPvp ? 'none' : '';
+
+  if (isPvp || net.roomCode) {
+    elPvpPill.classList.remove('hidden');
+    const oppReady = isPvp && engine.phase === 'prep' && engine.ready[oppSide];
+    const myReady = isPvp && engine.phase === 'prep' && engine.ready[mySide];
+    elPvpPill.classList.toggle('waiting', !net.connected || oppReady || myReady);
+    if (!net.connected) {
+      elPvpPillText.textContent = `${net.roomCode || '2P'}…`;
+    } else if (oppReady && !myReady) {
+      elPvpPillText.textContent = `${net.roomCode} · Ready!`;
+    } else if (myReady && !oppReady) {
+      elPvpPillText.textContent = `${net.roomCode} · Wait…`;
+    } else {
+      elPvpPillText.textContent = `2P · ${net.roomCode}`;
+    }
+  } else {
+    elPvpPill.classList.add('hidden');
+  }
 
   // Tower Buttons
   elTowerButtons.querySelectorAll('.tower-chip').forEach((btn) => {
@@ -581,12 +861,12 @@ function syncUI() {
   });
 
   // Unit Palette Pills + Individual Unit Tier Upgrade Caps
-  const slotInfo = engine.getHopperSlotInfo('player');
+  const slotInfo = engine.getHopperSlotInfo(mySide);
   const maxSlots = slotInfo.maxSlots;
   const hopperFull = p.hopper.length >= maxSlots;
   for (const ctrl of unitPaletteControls) {
     const u = ctrl.unit;
-    const tierInfo = engine.getUnitTierInfo('player', u.id);
+    const tierInfo = engine.getUnitTierInfo(mySide, u.id);
     ctrl.groupEl.classList.toggle('selected', !locked && selectedUnitId === u.id);
     ctrl.pillBtn.disabled = locked;
     ctrl.pillBtn.classList.toggle('cant-afford', locked || hopperFull || p.energy < u.cost);
@@ -609,7 +889,7 @@ function syncUI() {
     }
   }
 
-  // Hopper Actions & Slot Capacity Level (Lv 1 -> Lv 5: 3 -> 5 -> 7 -> 9 -> 12)
+  // Hopper Actions & Slot Capacity Level
   elHopperPanel.classList.toggle('locked', locked);
   elHopperCountBadge.textContent = locked
     ? `🔒 ${p.hopper.length}/${maxSlots}`
@@ -629,13 +909,22 @@ function syncUI() {
     elBtnUpgradeSlots.disabled = true;
   }
 
-  // Play Buttons & Mobile Tabs
+  // Play / Ready Buttons & Mobile Tabs
   const isPrep = engine.phase === 'prep';
+  const myReady = isPvp && isPrep && engine.ready[mySide];
+  const playGlyph = !isPrep ? '🔒' : myReady ? '✓' : '▶';
+
   elBtnStartWave.disabled = !isPrep;
-  elBtnStartWave.textContent = isPrep ? '▶' : '🔒';
+  elBtnStartWave.textContent = playGlyph;
+  elBtnStartWave.classList.toggle('is-ready', myReady);
+
   elBtnMobileStart.disabled = !isPrep;
-  elBtnMobileStart.textContent = isPrep ? '▶' : '🔒';
+  elBtnMobileStart.textContent = playGlyph;
+  elBtnMobileStart.classList.toggle('is-ready', myReady);
+
   elBtnLandscapeStart.disabled = !isPrep;
+  elBtnLandscapeStart.textContent = playGlyph;
+  elBtnLandscapeStart.classList.toggle('is-ready', myReady);
 
   const tabHopperLabel = locked
     ? `🔒 ${p.hopper.length}/${maxSlots}`
@@ -653,7 +942,7 @@ function syncUI() {
     }
   }
 
-  // Update 3x6 Time-Step Sequencer Grid + Live Sweeping Playhead
+  // Update 3x6 Step Sequencer Grid + 6-Beat LED Strip
   const activeBeat =
     engine.phase === 'battle'
       ? Math.floor(engine.waveElapsed / GAME_CONFIG.beatIntervalSec)
@@ -661,7 +950,7 @@ function syncUI() {
 
   const tiersKey = `${p.unitTiers.striker}${p.unitTiers.breaker}${p.unitTiers.bulwark}`;
   const gridKey =
-    `${engine.phase}|${activeBeat}|${tiersKey}|` +
+    `${mySide}|${engine.phase}|${activeBeat}|${tiersKey}|` +
     p.hopper.map((h) => `${h.lane}:${h.beat}:${h.unitId}:${h.deployed ? 1 : 0}`).join(',');
 
   if (gridKey !== lastGridKey) {
@@ -671,7 +960,6 @@ function syncUI() {
       byKey.set(`${h.lane}:${h.beat}`, h);
     }
 
-    // Update Top 6-Beat LED Strip
     for (let b = 0; b < seqBeatLeds.length; b++) {
       const isActive = engine.phase === 'battle' && b === activeBeat;
       const hasHit = isActive && p.hopper.some((h) => h.beat === b);
@@ -713,7 +1001,7 @@ function syncUI() {
   // Game Over Overlay
   if (engine.winner && !shownGameOver) {
     shownGameOver = true;
-    const won = engine.winner === 'player';
+    const won = engine.winner === mySide;
     elGameOverBadge.textContent = won ? 'VICTORY' : 'DEFEAT';
     elGameOverBadge.classList.toggle('defeat', !won);
     elGameOverTitle.textContent = won ? 'Opponent Core Destroyed' : 'Your Core Fell';
@@ -734,6 +1022,15 @@ initUnitPalette();
 initSequencerGrid();
 syncUI();
 
+// Auto-join if opened with a shareable ?room=XXXX link!
+const initialRoom = readRoomFromUrl();
+if (initialRoom) {
+  elPvpJoinInput.value = initialRoom;
+  elBtnLeavePvp.classList.remove('hidden');
+  elPvpOverlay.classList.remove('hidden');
+  net.joinRoom(initialRoom);
+}
+
 let lastTime = performance.now();
 let uiTimer = 0;
 
@@ -743,6 +1040,16 @@ function frame(now) {
 
   engine.step(dt);
   renderer.render(engine);
+
+  // Host streams authoritative state snapshots at 20 Hz during active PvP waves
+  if (engine.mode === 'pvp_host' && net.connected) {
+    stateSyncAccum += dt;
+    const interval = engine.phase === 'battle' ? 0.05 : 0.25;
+    if (stateSyncAccum >= interval) {
+      stateSyncAccum = 0;
+      broadcastStateNow();
+    }
+  }
 
   uiTimer += dt;
   if (uiTimer >= 0.08) {

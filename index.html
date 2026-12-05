@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div class="app-shell">
@@ -18,16 +18,23 @@
     <main class="arena-wrap" id="arena-wrap">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Always-visible Energy chip (top-left) -->
-      <div class="energy-chip" id="energy-chip" title="Energy &amp; Income/sec">
-        <span class="energy-icon">⚡</span>
-        <span id="player-energy" class="energy-val">120</span>
-        <span id="player-income" class="energy-rate">+3.5/s</span>
+      <!-- Always-visible Energy chip + optional 2P Room badge (top-left) -->
+      <div class="top-left-hud">
+        <div class="energy-chip" id="energy-chip" title="Energy &amp; Income/sec">
+          <span class="energy-icon">⚡</span>
+          <span id="player-energy" class="energy-val">120</span>
+          <span id="player-income" class="energy-rate">+3.5/s</span>
+        </div>
+        <button id="pvp-status-pill" class="pvp-pill hidden" title="2-Player Match">
+          <span class="pvp-dot" id="pvp-dot"></span>
+          <span id="pvp-pill-text">2P</span>
+        </button>
       </div>
 
       <!-- Icon Utility Controls (top-right: inline on desktop, auto-hiding ☰ on mobile) -->
       <div class="utility-dock" id="utility-dock">
         <div class="utility-tray" id="utility-tray">
+          <button id="btn-pvp" class="util-btn" title="2-Player Link">👥</button>
           <button id="btn-speed" class="util-btn" title="Speed 1x / 2x">1×</button>
           <button id="btn-pause" class="util-btn" title="Pause / Resume">⏸</button>
           <button id="btn-mute" class="util-btn" title="Sound On / Off">🔊</button>
@@ -35,6 +42,41 @@
           <button id="btn-reset" class="util-btn util-accent" title="Restart">↻</button>
         </div>
         <button id="btn-menu-toggle" class="util-toggle-btn" title="Menu" aria-label="Menu">☰</button>
+      </div>
+
+      <!-- 2-Player Multiplayer Room Modal -->
+      <div id="pvp-overlay" class="overlay hidden">
+        <div class="modal-card pvp-card">
+          <div class="modal-badge" id="pvp-modal-badge">2-PLAYER MATCH</div>
+          <h2 id="pvp-modal-title">Play With a Friend</h2>
+          <p id="pvp-status-msg" class="pvp-status-msg">Share a unique room link—when two players open it, you play live!</p>
+
+          <div id="pvp-host-box" class="pvp-link-box hidden">
+            <div class="pvp-code-row">
+              <span class="pvp-code-label">ROOM</span>
+              <span id="pvp-room-code" class="pvp-code-val">----</span>
+            </div>
+            <input id="pvp-share-url" class="pvp-url-input" type="text" readonly />
+            <div class="pvp-btn-row">
+              <button id="btn-share-link" class="primary-btn">Share / Copy Link</button>
+              <button id="btn-new-room" class="secondary-btn">New Code</button>
+            </div>
+          </div>
+
+          <div id="pvp-entry-box" class="pvp-entry-box">
+            <button id="btn-create-room" class="primary-btn">Create Room Link</button>
+            <div class="pvp-divider"><span>OR JOIN CODE</span></div>
+            <div class="pvp-join-row">
+              <input id="pvp-join-input" class="pvp-code-input" type="text" maxlength="8" placeholder="K7M9" autocomplete="off" />
+              <button id="btn-join-room" class="secondary-btn">Join</button>
+            </div>
+          </div>
+
+          <div class="pvp-footer-row">
+            <button id="btn-leave-pvp" class="danger-btn hidden">Leave 2P (Play Solo)</button>
+            <button id="btn-close-pvp" class="secondary-btn">Close</button>
+          </div>
+        </div>
       </div>
 
       <!-- Victory / Defeat Overlay -->
@@ -104,6 +146,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=14"></script>
+  <script type="module" src="src/main.js?v=15"></script>
 </body>
 </html>
