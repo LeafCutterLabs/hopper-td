@@ -30,6 +30,7 @@ const elTowerButtons = document.getElementById('tower-buttons');
 const elTowerInspector = document.getElementById('tower-inspector');
 const elHopperPanel = document.getElementById('hopper-panel');
 const elHopperLockBadge = document.getElementById('hopper-lock-badge');
+const elBtnUpgradeHopper = document.getElementById('btn-upgrade-hopper');
 const elHopperSlots = document.getElementById('hopper-slots');
 const elSynergyRow = document.getElementById('synergy-row');
 const elUnitButtons = document.getElementById('unit-buttons');
@@ -119,6 +120,11 @@ elLanePicker.querySelectorAll('.lane-btn').forEach((btn) => {
 
 elBtnStartRound.addEventListener('click', () => {
   engine.startBattleRound();
+  syncUI();
+});
+
+elBtnUpgradeHopper.addEventListener('click', () => {
+  engine.upgradeHopperTier('player');
   syncUI();
 });
 
@@ -242,6 +248,9 @@ window.addEventListener('keydown', (e) => {
   else if (key === 'u' && engine.selectedTowerId) {
     engine.upgradeTower('player', engine.selectedTowerId);
     syncUI();
+  } else if (key === 't') {
+    engine.upgradeHopperTier('player');
+    syncUI();
   } else if (e.code === 'Space') {
     e.preventDefault();
     if (engine.phase === 'prep') {
@@ -302,10 +311,19 @@ function syncUI() {
     btn.classList.toggle('cant-afford', p.energy < def.cost);
   });
 
-  // Hopper Lock Visual State
+  // Hopper Lock Visual State & Tier Upgrade Button
   elHopperPanel.classList.toggle('locked', locked);
   elHopperLockBadge.className = `lock-badge ${locked ? 'locked' : 'open'}`;
-  elHopperLockBadge.textContent = locked ? `LOCKED (ROUND ${engine.round})` : 'OPEN (PREP)';
+  elHopperLockBadge.textContent = locked ? `LOCKED (R${engine.round})` : 'OPEN (PREP)';
+
+  const tierInfo = engine.getHopperTierInfo('player');
+  if (tierInfo.next) {
+    elBtnUpgradeHopper.textContent = `${tierInfo.current.name} → ${tierInfo.next.name} (${tierInfo.next.upgradeCost}⚡)`;
+    elBtnUpgradeHopper.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
+  } else {
+    elBtnUpgradeHopper.textContent = `${tierInfo.current.name} MAX`;
+    elBtnUpgradeHopper.disabled = true;
+  }
 
   // Unit Cards (disabled when Hopper is locked for the round!)
   const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;

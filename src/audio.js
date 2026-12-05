@@ -5,7 +5,7 @@ class SoundEngine {
   }
 
   ensureContext() {
-    if (this.muted) return null;
+    if (this.muted || typeof window === 'undefined') return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return null;

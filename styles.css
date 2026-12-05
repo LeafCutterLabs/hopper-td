@@ -411,6 +411,30 @@ body {
   color: var(--amber);
 }
 
+.tier-btn {
+  background: linear-gradient(135deg, rgba(202, 138, 4, 0.28), rgba(245, 158, 11, 0.32));
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: var(--gold);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.tier-btn:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.45);
+  color: #ffffff;
+}
+
+.tier-btn:disabled {
+  background: rgba(30, 41, 59, 0.7);
+  border-color: rgba(148, 163, 184, 0.25);
+  color: #64748b;
+  cursor: not-allowed;
+}
+
 .panel-hint {
   font-size: 11px;
   color: var(--muted);

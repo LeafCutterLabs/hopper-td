@@ -1,6 +1,7 @@
 import {
   CANVAS_H,
   CANVAS_W,
+  GAME_CONFIG,
   MID_X,
   TOWERS,
   UNITS,
@@ -435,6 +436,18 @@ export class GameRenderer {
       ctx.arc(0, 0, 17, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    // Mid-round deployment boot-up ring
+    const isBooting = (tower.buildTimer || 0) > 0;
+    if (isBooting) {
+      const pct = 1 - tower.buildTimer / GAME_CONFIG.battleTowerBuildSec;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+      ctx.stroke();
+      ctx.globalAlpha = 0.55;
     }
 
     ctx.fillStyle = '#1e293b';

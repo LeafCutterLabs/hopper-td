@@ -2,14 +2,27 @@ export const GAME_CONFIG = {
   startingHP: 20,
   startingEnergy: 120,
   basePassiveIncome: 3.5, // Energy/sec during Battle Phase
-  roundClearBonus: 30, // Bonus Energy awarded to both sides between rounds
+  roundClearBonus: 26, // Bonus Energy awarded to both sides between rounds
+  roundTowerEcoMult: 4.0, // Between-round payout multiplier on tower generators
+  battleTowerBuildSec: 2.0, // Mid-round tower boot-up delay (Prep towers start ready!)
   prepDurationSec: 15,
   hopperMaxSlots: 6,
-  hopperSpawnIntervalSec: 0.65,
+  hopperSpawnIntervalSec: 0.6,
   sellRefundRatio: 0.7,
   clashRange: 22,
-  clashTickSec: 0.38,
+  clashTickSec: 0.36,
+  escalationStartRound: 4,
+  escalationHpPerRound: 0.14,
+  escalationSpeedPerRound: 0.03,
 };
+
+// Hopper Tier Upgrades — lets strong economies scale their 6-unit waves to crack heavy tower defenses!
+export const HOPPER_TIERS = [
+  { level: 1, name: 'Tier I', upgradeCost: 0, hpMult: 1.0, dmgMult: 1.0, speedMult: 1.0, coreDmgBonus: 0 },
+  { level: 2, name: 'Tier II', upgradeCost: 68, hpMult: 1.48, dmgMult: 1.38, speedMult: 1.08, coreDmgBonus: 0 },
+  { level: 3, name: 'Tier III', upgradeCost: 128, hpMult: 2.12, dmgMult: 1.85, speedMult: 1.16, coreDmgBonus: 1 },
+  { level: 4, name: 'Tier IV', upgradeCost: 195, hpMult: 2.9, dmgMult: 2.4, speedMult: 1.24, coreDmgBonus: 2 },
+];
 
 // Unified connected battlefield dimensions
 export const CANVAS_W = 1124;
@@ -22,7 +35,6 @@ export const CORES = {
 };
 
 // 3 Continuous Symmetric Paths from Player Core (Left) -> AI Core (Right).
-// Player units travel dist 0 -> totalLen; AI units travel totalLen -> 0 along the exact same paths!
 export const CONNECTED_PATHS = [
   {
     id: 0,
@@ -94,34 +106,35 @@ export const CONNECTED_PATHS = [
   },
 ];
 
-// 13 tactical build pads on Player's Left Half (mirrored symmetrically across MID_X for AI's Right Half)
+// 14 tactical build pads on Player's Left Half (only 2 deep fallback pads cover 2 lanes;
+// forward/midfield pads are lane-dedicated so 3-Path Split and Lane Rushes truly stretch defenses!)
 export const PLAYER_PADS = [
   // North lane pads
   { id: 'n1', x: 112, y: 68, lanes: [0] },
-  { id: 'n2', x: 276, y: 92, lanes: [0] },
-  { id: 'n3', x: 468, y: 54, lanes: [0] },
+  { id: 'n2', x: 276, y: 88, lanes: [0] },
+  { id: 'n3', x: 468, y: 52, lanes: [0] },
+  { id: 'n4', x: 386, y: 128, lanes: [0] },
 
-  // Upper cross-lane pads (North + Center)
-  { id: 'nc1', x: 130, y: 170, lanes: [0, 1] },
-  { id: 'nc2', x: 306, y: 150, lanes: [0, 1] },
-  { id: 'nc3', x: 472, y: 158, lanes: [0, 1] },
+  // Deep fallback cross-lane pad (North + Center)
+  { id: 'nc1', x: 126, y: 170, lanes: [0, 1] },
 
   // Center lane pads
-  { id: 'c1', x: 280, y: 278, lanes: [1] },
-  { id: 'c2', x: 478, y: 284, lanes: [1] },
+  { id: 'c1', x: 248, y: 158, lanes: [1] },
+  { id: 'c2', x: 294, y: 282, lanes: [1] },
+  { id: 'c3', x: 472, y: 186, lanes: [1] },
+  { id: 'c4', x: 476, y: 274, lanes: [1] },
 
-  // Lower cross-lane pads (Center + South)
+  // Deep fallback cross-lane pad (Center + South)
   { id: 'cs1', x: 118, y: 294, lanes: [1, 2] },
-  { id: 'cs2', x: 204, y: 292, lanes: [1, 2] },
-  { id: 'cs3', x: 386, y: 324, lanes: [1, 2] },
 
   // South lane pads
   { id: 's1', x: 196, y: 398, lanes: [2] },
   { id: 's2', x: 334, y: 374, lanes: [2] },
   { id: 's3', x: 482, y: 416, lanes: [2] },
+  { id: 's4', x: 392, y: 332, lanes: [2] },
 ];
 
-// 3 Tower Types — upgrades boost BOTH combat stats and Energy generation/salvage!
+// 3 Tower Types — balanced combat scaling + strong Energy generator / salvage upgrades
 export const TOWERS = {
   pulse: {
     id: 'pulse',
@@ -132,18 +145,18 @@ export const TOWERS = {
     color: '#22d3ee',
     accent: '#a5f3fc',
     shape: 'square',
-    cost: 40,
-    range: 110,
-    damage: 14,
-    fireRate: 2.25,
+    cost: 44,
+    range: 108,
+    damage: 11.8,
+    fireRate: 2.1,
     projectileSpeed: 430,
     splash: 0,
     slow: 0,
     armorPierce: 0,
     levels: [
-      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 0.7, killBonus: 0.0 },
-      { level: 2, upgradeCost: 50, dmgMult: 1.45, rateMult: 1.18, rangeAdd: 12, genPerSec: 2.2, killBonus: 0.25 },
-      { level: 3, upgradeCost: 85, dmgMult: 2.0, rateMult: 1.38, rangeAdd: 24, genPerSec: 4.5, killBonus: 0.5 },
+      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 1.0, killBonus: 0.0 },
+      { level: 2, upgradeCost: 48, dmgMult: 1.38, rateMult: 1.14, rangeAdd: 10, genPerSec: 3.4, killBonus: 0.4 },
+      { level: 3, upgradeCost: 84, dmgMult: 1.76, rateMult: 1.26, rangeAdd: 18, genPerSec: 6.6, killBonus: 0.8 },
     ],
   },
   mortar: {
@@ -155,18 +168,18 @@ export const TOWERS = {
     color: '#f59e0b',
     accent: '#fde68a',
     shape: 'octagon',
-    cost: 65,
-    range: 132,
-    damage: 34,
-    fireRate: 0.78,
+    cost: 72,
+    range: 122,
+    damage: 22,
+    fireRate: 0.68,
     projectileSpeed: 245,
-    splash: 58,
+    splash: 48,
     slow: 0,
-    armorPierce: 0.15,
+    armorPierce: 0.12,
     levels: [
-      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 0.9, killBonus: 0.0 },
-      { level: 2, upgradeCost: 65, dmgMult: 1.5, rateMult: 1.15, rangeAdd: 14, genPerSec: 2.6, killBonus: 0.25 },
-      { level: 3, upgradeCost: 105, dmgMult: 2.15, rateMult: 1.32, rangeAdd: 26, genPerSec: 5.2, killBonus: 0.5 },
+      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 1.2, killBonus: 0.0 },
+      { level: 2, upgradeCost: 60, dmgMult: 1.4, rateMult: 1.14, rangeAdd: 12, genPerSec: 3.9, killBonus: 0.4 },
+      { level: 3, upgradeCost: 100, dmgMult: 1.78, rateMult: 1.26, rangeAdd: 20, genPerSec: 7.4, killBonus: 0.8 },
     ],
   },
   prism: {
@@ -178,26 +191,26 @@ export const TOWERS = {
     color: '#c084fc',
     accent: '#f3e8ff',
     shape: 'triangle',
-    cost: 75,
-    range: 152,
-    damage: 38,
-    fireRate: 0.95,
+    cost: 70,
+    range: 146,
+    damage: 33,
+    fireRate: 0.92,
     projectileSpeed: 0,
     splash: 0,
     slow: 0.36,
-    slowDuration: 2.2,
-    armorPierce: 0.85,
+    slowDuration: 2.0,
+    armorPierce: 0.92,
     levels: [
-      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 1.1, killBonus: 0.0 },
-      { level: 2, upgradeCost: 70, dmgMult: 1.45, rateMult: 1.18, rangeAdd: 16, genPerSec: 3.0, killBonus: 0.3 },
-      { level: 3, upgradeCost: 115, dmgMult: 2.05, rateMult: 1.35, rangeAdd: 30, genPerSec: 6.0, killBonus: 0.6 },
+      { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 1.4, killBonus: 0.0 },
+      { level: 2, upgradeCost: 64, dmgMult: 1.38, rateMult: 1.14, rangeAdd: 14, genPerSec: 4.3, killBonus: 0.45 },
+      { level: 3, upgradeCost: 106, dmgMult: 1.76, rateMult: 1.26, rangeAdd: 24, genPerSec: 8.0, killBonus: 0.9 },
     ],
   },
 };
 
 export const TOWER_LIST = [TOWERS.pulse, TOWERS.mortar, TOWERS.prism];
 
-// Rock-Paper-Scissors Unit Triangle!
+// Rock-Paper-Scissors Unit Triangle
 // Striker (Triangle) > Breaker (Diamond) > Bulwark (Hexagon) > Striker (Triangle)
 export const UNITS = {
   striker: {
@@ -211,13 +224,13 @@ export const UNITS = {
     losesTo: 'bulwark',
     shape: 'triangle',
     color: '#38bdf8',
-    cost: 22,
-    hp: 82,
-    speed: 74,
-    clashDmg: 22,
+    cost: 24,
+    hp: 112,
+    speed: 90,
+    clashDmg: 25,
     armor: 0.05,
-    bounty: 14,
-    incomeBonus: 0.5,
+    bounty: 9,
+    incomeBonus: 0.55,
     coreDamage: 2,
     radius: 9.5,
   },
@@ -232,18 +245,18 @@ export const UNITS = {
     losesTo: 'striker',
     shape: 'diamond',
     color: '#e879f9',
-    cost: 30,
-    hp: 96,
-    speed: 62,
-    clashDmg: 24,
-    armor: 0.12,
-    bounty: 19,
-    incomeBonus: 0.7,
+    cost: 28,
+    hp: 108,
+    speed: 68,
+    clashDmg: 25,
+    armor: 0.1,
+    bounty: 11,
+    incomeBonus: 0.68,
     coreDamage: 2,
     radius: 10.5,
     empRadius: 88,
-    empInterval: 2.8,
-    empDuration: 1.3,
+    empInterval: 2.5,
+    empDuration: 1.35,
   },
   bulwark: {
     id: 'bulwark',
@@ -256,13 +269,13 @@ export const UNITS = {
     losesTo: 'breaker',
     shape: 'hexagon',
     color: '#fb923c',
-    cost: 36,
-    hp: 148,
-    speed: 50,
-    clashDmg: 24,
-    armor: 0.34,
-    bounty: 23,
-    incomeBonus: 0.85,
+    cost: 34,
+    hp: 130,
+    speed: 52,
+    clashDmg: 23,
+    armor: 0.24,
+    bounty: 13,
+    incomeBonus: 0.82,
     coreDamage: 3,
     radius: 12,
   },
@@ -273,8 +286,8 @@ export const UNIT_LIST = [UNITS.striker, UNITS.breaker, UNITS.bulwark];
 export function getRpsMultiplier(attackerType, defenderType) {
   const atk = UNITS[attackerType];
   if (!atk) return 1.0;
-  if (atk.beats === defenderType) return 2.1; // Strong counter!
-  if (atk.losesTo === defenderType) return 0.5; // Resisted!
+  if (atk.beats === defenderType) return 1.55;
+  if (atk.losesTo === defenderType) return 0.7;
   return 1.0;
 }
 
@@ -282,26 +295,26 @@ export const DIFFICULTIES = {
   easy: {
     id: 'easy',
     label: 'Easy',
-    aiThinkInterval: 2.0,
-    aiIncomeMult: 0.85,
+    aiThinkInterval: 2.1,
+    aiIncomeMult: 0.82,
     aiPrepBudgetRatio: 0.55,
     aiCounterChance: 0.25,
   },
   normal: {
     id: 'normal',
     label: 'Normal',
-    aiThinkInterval: 1.25,
-    aiIncomeMult: 1.0,
-    aiPrepBudgetRatio: 0.65,
-    aiCounterChance: 0.55,
+    aiThinkInterval: 1.4,
+    aiIncomeMult: 0.96,
+    aiPrepBudgetRatio: 0.62,
+    aiCounterChance: 0.48,
   },
   hard: {
     id: 'hard',
     label: 'Hard',
-    aiThinkInterval: 0.85,
-    aiIncomeMult: 1.15,
-    aiPrepBudgetRatio: 0.72,
-    aiCounterChance: 0.8,
+    aiThinkInterval: 0.9,
+    aiIncomeMult: 1.1,
+    aiPrepBudgetRatio: 0.68,
+    aiCounterChance: 0.78,
   },
 };
 
@@ -313,10 +326,24 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'surge',
       name: 'Surge Wave',
-      desc: '+14% speed',
-      speedMult: 1.14,
+      desc: '+16% speed',
+      speedMult: 1.16,
       hpMult: 1.0,
       clashMult: 1.0,
+    });
+  }
+
+  // Focused Blitz: 4+ units committed to the SAME path
+  const laneCounts = [0, 0, 0];
+  for (const q of queue) laneCounts[q.lane]++;
+  if (Math.max(...laneCounts) >= 4) {
+    bonuses.push({
+      id: 'blitz',
+      name: 'Focused Blitz',
+      desc: '+24% HP, +18% clash, +14% spd',
+      speedMult: 1.14,
+      hpMult: 1.24,
+      clashMult: 1.18,
     });
   }
 
@@ -325,10 +352,10 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'triad',
       name: 'RPS Triad',
-      desc: '+15% clash damage',
+      desc: '+18% clash dmg',
       speedMult: 1.0,
       hpMult: 1.0,
-      clashMult: 1.15,
+      clashMult: 1.18,
     });
   }
 
@@ -337,10 +364,10 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'trident',
       name: '3-Path Split',
-      desc: '+12% HP',
-      speedMult: 1.0,
-      hpMult: 1.12,
-      clashMult: 1.0,
+      desc: '+36% HP, +15% spd, +25% clash',
+      speedMult: 1.15,
+      hpMult: 1.36,
+      clashMult: 1.25,
     });
   }
 
