@@ -108,9 +108,9 @@ export class GameEngine {
     // Round state machine: 'prep' -> 'battle' -> 'intermission' -> 'prep'
     this.round = 1;
     this.phase = 'prep';
-    this.phaseTimer = GAME_CONFIG.prepDurationSec;
-    this.bannerText = 'ROUND 1 — LOAD YOUR HOPPER';
-    this.bannerTimer = 2.2;
+    this.phaseTimer = 0;
+    this.bannerText = 'WAVE 1';
+    this.bannerTimer = 1.6;
 
     this.sides = {
       player: createSideState('player'),
@@ -324,19 +324,41 @@ export class GameEngine {
     return true;
   }
 
-  // Lock both hoppers and start the Battle Phase for this round!
+  removeHopperCell(side, lane, unitId) {
+    if (this.winner || this.phase !== 'prep') return false;
+    const s = this.sides[side];
+    for (let i = s.hopper.length - 1; i >= 0; i--) {
+      if (s.hopper[i].lane === lane && s.hopper[i].unitId === unitId) {
+        return this.removeHopperSlot(side, i);
+      }
+    }
+    return false;
+  }
+
+  clearHopper(side) {
+    if (this.winner || this.phase !== 'prep') return false;
+    const s = this.sides[side];
+    if (s.hopper.length === 0) return false;
+    while (s.hopper.length > 0) {
+      const removed = s.hopper.pop();
+      s.energy += removed.cost;
+    }
+    return true;
+  }
+
+  // Lock both hoppers and start the Battle Phase for this wave!
   startBattleRound() {
     if (this.winner || this.phase !== 'prep') return false;
 
-    // Make sure AI has prepared its hopper for this round
+    // Make sure AI has prepared its hopper for this wave
     if (this.aiPreparedRound !== this.round) {
       this.aiPrepareRoundHopper();
     }
 
     this.phase = 'battle';
     this.phaseTimer = 0;
-    this.bannerText = `ROUND ${this.round} — BATTLE!`;
-    this.bannerTimer = 1.8;
+    this.bannerText = `WAVE ${this.round}`;
+    this.bannerTimer = 1.5;
 
     for (const side of ['player', 'ai']) {
       const s = this.sides[side];
@@ -452,21 +474,21 @@ export class GameEngine {
       s.energy += bonus;
       s.totalEarned += bonus;
       if (side === 'player') {
-        this.addFloatText(s.core.x + 44, s.core.y - 24, `+${bonus}⚡ ROUND BONUS`, '#fde047', 1.6);
+        this.addFloatText(s.core.x + 44, s.core.y - 24, `+${bonus}⚡ WAVE BONUS`, '#fde047', 1.6);
       }
     }
 
-    this.bannerText = `ROUND ${this.round} COMPLETE!`;
-    this.bannerTimer = 1.9;
+    this.bannerText = `WAVE ${this.round} CLEAR`;
+    this.bannerTimer = 1.6;
     sfx.roundClear();
   }
 
   beginNextPrepPhase() {
     this.round += 1;
     this.phase = 'prep';
-    this.phaseTimer = GAME_CONFIG.prepDurationSec;
-    this.bannerText = `ROUND ${this.round} — LOAD YOUR HOPPER`;
-    this.bannerTimer = 2.0;
+    this.phaseTimer = 0;
+    this.bannerText = `WAVE ${this.round}`;
+    this.bannerTimer = 1.4;
     this.aiPrepareRoundHopper();
   }
 
@@ -480,14 +502,9 @@ export class GameEngine {
     // Visual effects always decay smoothly across all phases
     this.updateEffects(dt);
 
-    // Phase state machine
+    // Phase state machine — Prep waits calmly for manual Start Wave!
     if (this.phase === 'prep') {
-      this.phaseTimer -= dt;
-      // AI may also upgrade/build a starting tower during prep
       this.updateAIPrepDefense(dt);
-      if (this.phaseTimer <= 0) {
-        this.startBattleRound();
-      }
       return;
     }
 

@@ -2,7 +2,7 @@
   --bg: #070b14;
   --panel: #0f172a;
   --panel-alt: #131e36;
-  --border: rgba(148, 163, 184, 0.2);
+  --border: rgba(148, 163, 184, 0.22);
   --text: #f1f5f9;
   --muted: #94a3b8;
   --cyan: #22d3ee;
@@ -47,168 +47,6 @@ body {
   gap: 10px;
 }
 
-/* TOP HUD */
-.hud-bar {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 7px 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: nowrap;
-}
-
-.hud-side {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 4px;
-}
-
-.brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--cyan), var(--violet));
-  box-shadow: 0 0 10px var(--cyan);
-}
-
-.brand-name {
-  font-weight: 800;
-  font-size: 13.5px;
-  letter-spacing: 0.08em;
-}
-
-.stat-pill {
-  display: flex;
-  align-items: baseline;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.18);
-}
-
-.round-pill {
-  align-items: center;
-  background: rgba(30, 41, 59, 0.95);
-  border-color: rgba(56, 189, 248, 0.35);
-}
-
-.phase-tag {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 1px 6px;
-  border-radius: 5px;
-}
-
-.phase-tag.prep {
-  background: rgba(250, 204, 21, 0.18);
-  color: var(--gold);
-}
-
-.phase-tag.battle {
-  background: rgba(56, 189, 248, 0.22);
-  color: var(--cyan);
-}
-
-.phase-tag.intermission {
-  background: rgba(52, 211, 153, 0.22);
-  color: var(--emerald);
-}
-
-.stat-label {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.stat-val {
-  font-size: 14px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-sub {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--emerald);
-  font-variant-numeric: tabular-nums;
-}
-
-.hp-pill .stat-val { color: var(--cyan); }
-.energy-pill .stat-val { color: var(--gold); }
-.ai-hp-pill .stat-val { color: var(--coral); }
-.ai-energy-pill .stat-val { color: #fda4af; }
-.ai-energy-pill .stat-sub { color: var(--coral); }
-
-.eco-detail {
-  font-size: 10.5px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-@media (max-width: 1160px) {
-  .eco-detail {
-    display: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .hud-bar {
-    flex-wrap: wrap;
-  }
-}
-
-.hud-controls {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
-
-.ctrl-btn,
-.ctrl-select {
-  background: #1e293b;
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 4px 8px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.ctrl-btn:hover,
-.ctrl-select:hover {
-  background: #29364f;
-  border-color: rgba(148, 163, 184, 0.45);
-}
-
-.ctrl-btn.active {
-  background: rgba(34, 211, 238, 0.2);
-  border-color: var(--cyan);
-  color: #ffffff;
-}
-
-.ctrl-accent {
-  background: rgba(56, 189, 248, 0.16);
-  border-color: rgba(56, 189, 248, 0.45);
-}
-
 /* ARENA */
 .arena-wrap {
   position: relative;
@@ -229,8 +67,114 @@ body {
   touch-action: none;
 }
 
-/* MOBILE CAMERA BAR, DECK TABS & LANDSCAPE HELPERS (hidden on desktop) */
-.mobile-cam-bar,
+/* FLOATING ENERGY CHIP (TOP-LEFT CORNER OF ARENA) */
+.energy-chip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: rgba(9, 14, 26, 0.82);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  backdrop-filter: blur(5px);
+  pointer-events: none;
+}
+
+.energy-icon {
+  font-size: 13px;
+}
+
+.energy-val {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-rate {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--emerald);
+  font-variant-numeric: tabular-nums;
+}
+
+/* FLOATING UTILITY DOCK (TOP-RIGHT CORNER — inline on desktop, auto-hiding ☰ on mobile!) */
+.utility-dock {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.utility-tray {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(9, 14, 26, 0.82);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(5px);
+}
+
+.util-btn {
+  background: #1e293b;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.util-btn:hover {
+  background: #2b3a55;
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.util-btn.active {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+
+.util-accent {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.util-toggle-btn {
+  display: none;
+  background: rgba(9, 14, 26, 0.82);
+  color: var(--text);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 9px;
+  width: 34px;
+  height: 32px;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+  align-items: center;
+  justify-content: center;
+}
+
+.util-toggle-btn.open {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+/* HIDDEN ON DESKTOP */
 .mobile-deck-tabs,
 .landscape-quick-actions,
 .ls-close-btn,
@@ -242,12 +186,12 @@ body {
 .overlay {
   position: absolute;
   inset: 0;
-  background: rgba(7, 11, 20, 0.82);
+  background: rgba(7, 11, 20, 0.84);
   backdrop-filter: blur(5px);
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 20;
+  z-index: 25;
 }
 
 .overlay.hidden {
@@ -258,7 +202,7 @@ body {
   background: #111b30;
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 14px;
-  padding: 24px 28px;
+  padding: 22px 24px;
   max-width: 440px;
   width: 92%;
   text-align: center;
@@ -266,7 +210,7 @@ body {
 }
 
 .help-card {
-  max-width: 580px;
+  max-width: 560px;
   text-align: left;
 }
 
@@ -279,7 +223,7 @@ body {
   letter-spacing: 0.1em;
   background: rgba(34, 211, 238, 0.18);
   color: var(--cyan);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .modal-badge.defeat {
@@ -288,21 +232,21 @@ body {
 }
 
 .modal-card h2 {
-  font-size: 22px;
+  font-size: 20px;
   margin-bottom: 8px;
 }
 
 .modal-sub {
   font-size: 13px;
   color: var(--muted);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .modal-stats {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .modal-stat-box {
@@ -330,8 +274,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 12px 0 18px;
-  font-size: 13px;
+  margin: 10px 0 16px;
+  font-size: 12.5px;
   line-height: 1.45;
   color: #cbd5e1;
 }
@@ -360,10 +304,10 @@ body {
   filter: brightness(1.1);
 }
 
-/* COMMAND DECK */
+/* COMMAND DECK (DESKTOP SIDE-BY-SIDE) */
 .command-deck {
   display: grid;
-  grid-template-columns: 1fr 1.24fr;
+  grid-template-columns: 1fr 1.2fr;
   gap: 10px;
 }
 
@@ -379,7 +323,7 @@ body {
 }
 
 .hopper-panel.locked {
-  border-color: rgba(245, 158, 11, 0.4);
+  border-color: rgba(245, 158, 11, 0.42);
 }
 
 .panel-header {
@@ -387,7 +331,6 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  flex-wrap: wrap;
 }
 
 .panel-title {
@@ -398,34 +341,27 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
 }
 
-.live-badge {
-  font-size: 9.5px;
+.panel-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.count-badge {
+  font-size: 10.5px;
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  color: var(--emerald);
-}
-
-.lock-badge {
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
-.lock-badge.open {
   background: rgba(56, 189, 248, 0.16);
   border: 1px solid rgba(56, 189, 248, 0.4);
   color: var(--cyan);
 }
 
-.lock-badge.locked {
+.hopper-panel.locked .count-badge {
   background: rgba(245, 158, 11, 0.18);
-  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-color: rgba(245, 158, 11, 0.45);
   color: var(--amber);
 }
 
@@ -437,7 +373,6 @@ body {
   padding: 2px 7px;
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.03em;
   cursor: pointer;
 }
 
@@ -453,14 +388,30 @@ body {
   cursor: not-allowed;
 }
 
-.panel-hint {
-  font-size: 11px;
-  color: var(--muted);
+.hopper-header-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
-/* TOWER & UNIT CARDS */
-.tower-row,
-.unit-row {
+.clear-btn {
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #fda4af;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.clear-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* TOWERS */
+.tower-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
@@ -485,27 +436,21 @@ body {
   background: #1a2744;
 }
 
-.card-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
 .card-btn.selected {
   border-color: var(--cyan);
   background: rgba(34, 211, 238, 0.14);
   box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35) inset;
 }
 
-.card-btn.cant-afford,
-.card-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+.card-btn.cant-afford {
+  opacity: 0.5;
 }
 
 .card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 5px;
 }
 
 .card-name {
@@ -524,7 +469,6 @@ body {
 }
 
 .shape-square { border-radius: 2px; }
-.shape-circle { border-radius: 50%; }
 .shape-octagon { clip-path: polygon(30% 0%, 70% 0%, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0% 70%, 0% 30%); }
 .shape-triangle { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
 .shape-diamond { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
@@ -624,162 +568,147 @@ kbd {
   cursor: pointer;
 }
 
-.sell-btn:hover {
-  background: rgba(244, 63, 94, 0.28);
-}
-
-/* HOPPER PANEL */
-.lane-picker {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.lane-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.lane-btn {
-  background: #1e293b;
-  color: #cbd5e1;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.lane-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.lane-btn.active[data-lane="0"] { border-color: #38bdf8; background: rgba(56, 189, 248, 0.2); color: #fff; }
-.lane-btn.active[data-lane="1"] { border-color: #a78bfa; background: rgba(167, 139, 250, 0.2); color: #fff; }
-.lane-btn.active[data-lane="2"] { border-color: #34d399; background: rgba(52, 211, 153, 0.2); color: #fff; }
-
-.hopper-bay {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.hopper-slots {
-  flex: 1;
+/* =========================================================
+   3x3 HOPPER MATRIX (North / Center / South x Striker / Breaker / Bulwark)
+   ========================================================= */
+.hopper-matrix {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 6px;
+  grid-template-columns: 64px repeat(3, 1fr);
+  gap: 5px;
+  align-items: center;
 }
 
-.hopper-slot {
-  height: 44px;
-  border-radius: 8px;
-  border: 1px dashed rgba(148, 163, 184, 0.28);
+.mx-corner {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: center;
+}
+
+.mx-col-hdr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 4px;
+  border-radius: 6px;
   background: rgba(15, 23, 42, 0.65);
+}
+
+.mx-col-top {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
-  font-size: 10px;
-  color: #475569;
-  position: relative;
-}
-
-.hopper-slot.filled {
-  border-style: solid;
-  border-color: rgba(255, 255, 255, 0.28);
-  background: #1e293b;
-  color: #f8fafc;
-  cursor: pointer;
-}
-
-.hopper-slot.filled:hover:not(.locked-slot) {
-  border-color: var(--coral);
-  background: rgba(244, 63, 94, 0.16);
-}
-
-.hopper-slot.locked-slot {
-  cursor: default;
-  border-color: rgba(245, 158, 11, 0.45);
-}
-
-.hopper-slot.deployed-slot {
-  opacity: 0.35;
-  border-color: rgba(148, 163, 184, 0.2);
-}
-
-.slot-lane-tag {
-  font-size: 8.5px;
-  font-weight: 800;
-  padding: 0 4px;
-  border-radius: 4px;
-  color: #090e1a;
-}
-
-.hopper-launch-wrap {
-  width: 152px;
-  display: flex;
-  flex-direction: column;
   gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
 }
 
-.launch-btn {
-  flex: 1;
-  border: none;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #06b6d4, #6366f1);
-  color: #ffffff;
+.mx-col-cost {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.mx-row-lbl {
+  font-size: 10.5px;
   font-weight: 800;
-  cursor: pointer;
+  letter-spacing: 0.05em;
+  padding: 4px 5px;
+  border-radius: 6px;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.72);
+  border-left: 3px solid transparent;
+}
+
+.mx-row-lbl.lane-0 { border-left-color: #38bdf8; color: #7dd3fc; }
+.mx-row-lbl.lane-1 { border-left-color: #a78bfa; color: #c4b5fd; }
+.mx-row-lbl.lane-2 { border-left-color: #34d399; color: #6ee7b7; }
+
+.mx-cell {
+  position: relative;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--panel-alt);
+  border: 1px solid var(--border);
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  line-height: 1.15;
-  padding: 4px 8px;
-}
-
-.launch-btn:disabled {
-  background: #1e293b;
-  color: #94a3b8;
-  cursor: not-allowed;
-}
-
-.launch-label {
-  font-size: 11.5px;
-  letter-spacing: 0.05em;
-}
-
-.launch-meta {
-  font-size: 10px;
-  font-weight: 600;
-  opacity: 0.9;
-}
-
-.timer-track {
-  height: 4px;
-  background: #1e293b;
-  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
   overflow: hidden;
 }
 
-.timer-fill {
-  height: 100%;
-  width: 100%;
-  background: linear-gradient(90deg, var(--gold), var(--cyan));
-  transition: width 0.1s linear;
+.mx-cell:hover:not(.disabled) {
+  background: #1c2a49;
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
-.synergy-row {
-  min-height: 20px;
+.mx-cell.has-units {
+  border-color: var(--cell-color, var(--cyan));
+  background: rgba(30, 41, 59, 0.95);
+  box-shadow: 0 0 0 1px var(--cell-color, transparent) inset;
+}
+
+.mx-cell.disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.mx-add-btn {
+  flex: 1;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mx-cell:not(.has-units) .mx-add-btn {
+  color: rgba(148, 163, 184, 0.45);
+  font-size: 16px;
+}
+
+.mx-sub-btn {
+  width: 28px;
+  height: 100%;
+  border: none;
+  border-right: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mx-sub-btn:hover {
+  background: rgba(244, 63, 94, 0.32);
+}
+
+.hopper-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+}
+
+.synergy-row {
+  flex: 1;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -790,7 +719,7 @@ kbd {
 
 .locked-note {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--amber);
 }
 
@@ -804,136 +733,76 @@ kbd {
   color: var(--gold);
 }
 
-@media (max-width: 980px) {
+.launch-btn {
+  border: none;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #06b6d4, #6366f1);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  padding: 9px 16px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.launch-btn:disabled {
+  background: #1e293b;
+  color: #94a3b8;
+  cursor: not-allowed;
+}
+
+@media (max-width: 960px) {
   .command-deck {
     grid-template-columns: 1fr;
   }
 }
 
 /* =========================================================
-   MOBILE PORTRAIT & SMALL SCREENS (<= 760px)
+   MOBILE PORTRAIT (<= 760px & portrait)
+   Maximize YOUR HALF of the map! Auto-hide utility controls!
    ========================================================= */
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   body {
-    align-items: flex-start;
-    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
   }
 
   .app-shell {
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100vw;
     gap: 6px;
-    min-height: calc(100dvh - 14px);
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    overflow: hidden;
   }
 
-  /* Compact 2-row Mobile HUD */
-  .hud-bar {
-    padding: 6px 8px;
-    gap: 6px;
+  /* Map expands to fill ALL spare vertical height! */
+  .arena-wrap {
+    flex: 1 1 auto;
+    height: auto;
+    aspect-ratio: auto;
+    min-height: 220px;
     border-radius: 10px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    grid-template-areas:
-      "player ai"
-      "controls controls";
   }
 
-  .hud-player {
-    grid-area: player;
-    gap: 5px;
-    min-width: 0;
+  /* Auto-hiding top-right menu on portrait mobile */
+  .util-toggle-btn {
+    display: inline-flex;
   }
 
-  .hud-ai {
-    grid-area: ai;
-    gap: 5px;
-    justify-content: flex-end;
-  }
-
-  .hud-controls {
-    grid-area: controls;
-    width: 100%;
-    justify-content: space-between;
-    gap: 4px;
-  }
-
-  .brand,
-  .eco-detail,
-  .ai-energy-pill {
+  .utility-tray {
     display: none;
   }
 
-  .stat-pill {
-    padding: 3px 6px;
-    gap: 4px;
-    border-radius: 7px;
-  }
-
-  .stat-label {
-    font-size: 9px;
-  }
-
-  .stat-val {
-    font-size: 13px;
-  }
-
-  .stat-sub {
-    font-size: 10px;
-  }
-
-  .ctrl-btn,
-  .ctrl-select {
-    flex: 1;
-    padding: 5px 4px;
-    font-size: 11px;
-    min-height: 32px;
-    text-align: center;
-    white-space: nowrap;
-  }
-
-  .ctrl-select {
-    flex: 1.5;
-  }
-
-  /* Taller arena in portrait so My Base / Enemy zoom fills cleanly with big hex pads! */
-  .arena-wrap {
-    aspect-ratio: 680 / 460;
-    border-radius: 10px;
-  }
-
-  .mobile-cam-bar {
+  .utility-dock.menu-open .utility-tray {
     display: flex;
-    position: absolute;
-    bottom: 6px;
-    left: 50%;
-    transform: translateX(-50%);
-    gap: 4px;
-    padding: 3px;
-    border-radius: 999px;
-    background: rgba(9, 14, 26, 0.84);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    backdrop-filter: blur(4px);
-    z-index: 10;
   }
 
-  .cam-btn {
-    border: none;
-    background: transparent;
-    color: #94a3b8;
-    font-size: 11px;
-    font-weight: 700;
-    padding: 5px 11px;
-    border-radius: 999px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .cam-btn.active {
-    background: rgba(34, 211, 238, 0.24);
-    color: #ffffff;
-    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.5) inset;
-  }
-
-  /* Tabbed Mobile Deck Switcher */
+  /* Mobile Tab Bar */
   .mobile-deck-tabs {
+    flex: 0 0 auto;
     display: grid;
     grid-template-columns: 1fr 1fr auto;
     gap: 6px;
@@ -944,10 +813,10 @@ kbd {
     border: 1px solid var(--border);
     color: var(--muted);
     border-radius: 9px;
-    padding: 9px 10px;
+    padding: 8px 10px;
     font-size: 12.5px;
     font-weight: 800;
-    min-height: 40px;
+    min-height: 38px;
     cursor: pointer;
   }
 
@@ -960,8 +829,8 @@ kbd {
   .tab-quick-start {
     border: none;
     border-radius: 9px;
-    padding: 9px 13px;
-    min-height: 40px;
+    padding: 8px 13px;
+    min-height: 38px;
     background: linear-gradient(135deg, #06b6d4, #6366f1);
     color: #ffffff;
     font-size: 12px;
@@ -976,8 +845,8 @@ kbd {
     cursor: not-allowed;
   }
 
-  /* Show only active mobile panel — zero vertical scrolling! */
   .command-deck {
+    flex: 0 0 auto;
     display: block;
   }
 
@@ -990,63 +859,39 @@ kbd {
   }
 
   .deck-panel {
-    padding: 9px 10px;
+    padding: 8px 9px;
     gap: 7px;
     border-radius: 10px;
   }
 
-  /* Hide desktop keyboard badges & long hints on touch mobile */
   kbd,
-  .panel-hint,
-  .lane-label {
+  .panel-hint {
     display: none;
   }
 
-  .panel-header {
-    gap: 6px;
-  }
-
-  .lane-picker {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+  .hopper-matrix {
+    grid-template-columns: 58px repeat(3, 1fr);
     gap: 5px;
   }
 
-  .lane-btn {
-    padding: 7px 6px;
-    font-size: 12px;
-    min-height: 36px;
-    text-align: center;
+  .mx-cell {
+    height: 42px;
   }
 
-  .hopper-bay {
+  .mx-sub-btn {
+    width: 30px;
+  }
+
+  .hopper-footer {
     flex-direction: column;
+    align-items: stretch;
     gap: 6px;
-  }
-
-  .hopper-slots {
-    gap: 5px;
-  }
-
-  .hopper-slot {
-    height: 46px;
-  }
-
-  .hopper-launch-wrap {
-    width: 100%;
   }
 
   .launch-btn {
-    flex-direction: row;
-    gap: 8px;
-    min-height: 40px;
-    padding: 8px 12px;
-  }
-
-  .tower-row,
-  .unit-row {
-    gap: 6px;
+    width: 100%;
+    min-height: 42px;
+    font-size: 13px;
   }
 
   .card-btn {
@@ -1055,22 +900,10 @@ kbd {
     justify-content: center;
   }
 
-  .card-name {
-    font-size: 12px;
-  }
-
-  .card-cost {
-    font-size: 12px;
-  }
-
-  .card-meta {
-    font-size: 10px;
-  }
-
   .inspector-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 7px;
+    gap: 6px;
     padding: 8px;
   }
 
@@ -1091,16 +924,11 @@ kbd {
     max-height: 86dvh;
     overflow-y: auto;
   }
-
-  .help-list {
-    font-size: 12px;
-  }
 }
 
 /* =========================================================
    MOBILE LANDSCAPE (short viewport height <= 520px)
-   Maximize battlefield (~86% of screen) + slim Tower dock!
-   Hopper opens as a compact overlay only if tapped.
+   FULL-SCREEN TWO-SIDED MAP + AUTO-HIDE MENU + SLIM TOWER DOCK!
    ========================================================= */
 @media (max-height: 520px) and (orientation: landscape) {
   body {
@@ -1114,66 +942,43 @@ kbd {
     width: 100vw;
     height: 100dvh;
     max-width: 100vw;
-    gap: 0;
-    padding: 2px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    gap: 4px;
+    padding: 3px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     overflow: hidden;
   }
 
-  /* Feather-light translucent HUD floating over the top edge of the arena */
-  .hud-bar {
-    position: absolute;
-    top: 4px;
-    left: max(8px, env(safe-area-inset-left));
-    right: max(8px, env(safe-area-inset-right));
-    z-index: 12;
-    padding: 3px 7px;
-    gap: 6px;
-    border-radius: 9px;
-    background: rgba(9, 14, 26, 0.78);
-    backdrop-filter: blur(5px);
-    display: flex;
-    flex-wrap: nowrap;
+  /* Auto-hiding top-right menu on landscape mobile too! */
+  .util-toggle-btn {
+    display: inline-flex;
+    width: 30px;
+    height: 28px;
+    font-size: 14px;
   }
 
-  .hud-side {
-    gap: 5px;
-  }
-
-  .brand,
-  .eco-detail,
-  .ai-energy-pill,
-  .panel-hint,
-  .defense-panel .panel-header,
-  kbd {
+  .utility-tray {
     display: none;
   }
 
-  .stat-pill {
-    padding: 2px 6px;
-    gap: 4px;
-    background: rgba(30, 41, 59, 0.75);
+  .utility-dock.menu-open .utility-tray {
+    display: flex;
   }
 
-  .stat-val {
-    font-size: 12px;
+  .energy-chip {
+    top: 6px;
+    left: 6px;
+    padding: 3px 8px;
   }
 
-  .stat-sub,
-  .stat-label {
-    font-size: 9.5px;
+  .energy-val {
+    font-size: 14px;
   }
 
-  .ctrl-btn,
-  .ctrl-select {
-    padding: 2px 6px;
-    font-size: 10.5px;
-    min-height: 24px;
+  .utility-dock {
+    top: 6px;
+    right: 6px;
   }
 
-  /* MAX PLAYFIELD: fills ~86% of the landscape screen! */
+  /* MAX PLAYFIELD: fills nearly 100% of available height! */
   .arena-wrap {
     flex: 1 1 auto;
     width: 100%;
@@ -1181,19 +986,18 @@ kbd {
     aspect-ratio: auto;
     min-height: 0;
     border-radius: 8px;
-    border-color: rgba(148, 163, 184, 0.16);
   }
 
-  .mobile-cam-bar,
-  .mobile-deck-tabs {
+  .mobile-deck-tabs,
+  .panel-hint,
+  .defense-panel .panel-header,
+  kbd {
     display: none;
   }
 
-  /* Slim single-row Tower + Inspector + Quick Action Dock at the bottom */
   .command-deck {
     flex: 0 0 auto;
     display: block;
-    margin-top: 4px;
   }
 
   .defense-panel {
@@ -1210,7 +1014,7 @@ kbd {
     display: grid;
     grid-template-columns: repeat(3, minmax(84px, 1fr));
     gap: 5px;
-    flex: 0 0 auto;
+    flex: 1 1 auto;
   }
 
   .tower-row .card-btn {
@@ -1237,7 +1041,7 @@ kbd {
     overflow: hidden;
   }
 
-  /* When a tower is selected in landscape, swap tower build cards for full-width Inspector (zero clipping!) */
+  /* Swap tower cards for full-width Inspector when a tower is selected */
   .defense-panel.has-selection .tower-row {
     display: none;
   }
@@ -1246,8 +1050,21 @@ kbd {
     display: none;
   }
 
-  .defense-panel:not(.has-selection) .tower-row {
-    flex: 1 1 auto;
+  .inspector-title {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .inspector-stats {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  .upgrade-btn,
+  .sell-btn {
+    padding: 5px 8px;
+    font-size: 10.5px;
+    min-height: 30px;
   }
 
   .inspector-close-btn {
@@ -1264,30 +1081,6 @@ kbd {
     font-weight: 800;
     cursor: pointer;
     flex-shrink: 0;
-  }
-
-  .inspector-empty {
-    font-size: 10px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .inspector-title {
-    font-size: 11px;
-    white-space: nowrap;
-  }
-
-  .inspector-stats {
-    font-size: 9.5px;
-    white-space: nowrap;
-  }
-
-  .upgrade-btn,
-  .sell-btn {
-    padding: 5px 7px;
-    font-size: 10px;
-    min-height: 30px;
   }
 
   .landscape-quick-actions {
@@ -1327,7 +1120,7 @@ kbd {
     display: none;
   }
 
-  /* Hopper stays hidden in landscape unless user taps the Hopper pill! */
+  /* Hopper pops up as a clean matrix drawer only when tapped in landscape */
   .hopper-panel {
     display: none;
   }
@@ -1335,8 +1128,8 @@ kbd {
   .command-deck.landscape-hopper-open .hopper-panel {
     display: flex;
     position: absolute;
-    left: max(10px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
     bottom: calc(56px + env(safe-area-inset-bottom));
     z-index: 18;
     background: rgba(15, 23, 42, 0.96);
@@ -1361,12 +1154,7 @@ kbd {
     cursor: pointer;
   }
 
-  .hopper-panel .hopper-slot {
-    height: 34px;
-  }
-
-  .hopper-panel .card-btn {
-    padding: 5px 8px;
-    min-height: 38px;
+  .hopper-panel .mx-cell {
+    height: 32px;
   }
 }

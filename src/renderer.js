@@ -53,17 +53,14 @@ export class GameRenderer {
 
   applyViewMode(mode, instant = false) {
     const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
-    if (!isPortraitMobile || mode === 'full') {
+    if (isPortraitMobile) {
+      // Portrait mobile: strictly lock tightly to YOUR half of the map (Core -> Clash Frontier) to maximize view!
+      this.targetSpanW = MID_X + 36; // 598 logical units — maximizes your entire side + midline badges
+      this.targetCamX = 0;
+    } else {
+      // Landscape mobile & Desktop: full two-sided battlefield
       this.targetSpanW = CANVAS_W;
       this.targetCamX = 0;
-    } else if (mode === 'base') {
-      // Shows Your Core, all 14 of your pads, AND the Clash Frontier!
-      this.targetSpanW = 680;
-      this.targetCamX = 0;
-    } else if (mode === 'enemy') {
-      // Shows the Clash Frontier, Opponent pads, and AI Core!
-      this.targetSpanW = 680;
-      this.targetCamX = CANVAS_W - 680;
     }
     if (instant) {
       this.camX = this.targetCamX;
@@ -159,15 +156,15 @@ export class GameRenderer {
     }
     ctx.stroke();
 
-    // Territory corner labels
-    ctx.font = '700 11px "Inter", system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+    // Subtle corner territory labels (compact so floating Energy / Menu pills stay crystal clear)
+    ctx.font = '700 10px "Inter", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
     ctx.textAlign = 'left';
-    ctx.fillText('YOUR TERRITORY (BUILD TOWERS ANYTIME)', 14, 19);
+    ctx.fillText('YOUR SIDE', 14, CANVAS_H - 12);
 
-    ctx.fillStyle = 'rgba(251, 113, 133, 0.78)';
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
     ctx.textAlign = 'right';
-    ctx.fillText('OPPONENT TERRITORY', CANVAS_W - 14, 19);
+    ctx.fillText('OPPONENT', CANVAS_W - 14, CANVAS_H - 12);
 
     // 2. Midline Frontier & Clickable Path Badges (North / Center / South)
     this.drawMidlineFrontier(ctx, engine);
@@ -355,12 +352,13 @@ export class GameRenderer {
 
       // Clickable Midline Lane Pill (North / Center / South)
       const my = laneMidYs[path.id];
+      const pillW = 76;
       ctx.save();
-      ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.96)' : 'rgba(15, 23, 42, 0.85)';
+      ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.96)' : 'rgba(15, 23, 42, 0.86)';
       ctx.strokeStyle = isSelected ? path.color : 'rgba(148, 163, 184, 0.35)';
       ctx.lineWidth = isSelected ? 2 : 1;
       ctx.beginPath();
-      ctx.roundRect(MID_X - 44, my - 11, 88, 22, 6);
+      ctx.roundRect(MID_X - pillW / 2, my - 11, pillW, 22, 6);
       ctx.fill();
       ctx.stroke();
 
@@ -368,7 +366,7 @@ export class GameRenderer {
       ctx.font = '800 9.5px "Inter", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(laneShortLabels[path.id], MID_X, my);
+      ctx.fillText(path.id === 0 ? 'NORTH' : path.id === 1 ? 'CENTER' : 'SOUTH', MID_X, my);
       ctx.restore();
     }
   }
