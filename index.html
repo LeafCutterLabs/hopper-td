@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -52,14 +52,21 @@
           <p id="pvp-status-msg" class="pvp-status-msg">Share a unique room link—when two players open it, you play live!</p>
 
           <div id="pvp-host-box" class="pvp-link-box hidden">
-            <div class="pvp-code-row">
-              <span class="pvp-code-label">ROOM</span>
-              <span id="pvp-room-code" class="pvp-code-val">----</span>
-            </div>
-            <input id="pvp-share-url" class="pvp-url-input" type="text" readonly />
-            <div class="pvp-btn-row">
-              <button id="btn-share-link" class="primary-btn">Share / Copy Link</button>
-              <button id="btn-new-room" class="secondary-btn">New Code</button>
+            <div class="pvp-qr-row">
+              <div class="pvp-qr-wrap">
+                <canvas id="pvp-qr-canvas" class="pvp-qr-canvas" aria-label="Room QR Code"></canvas>
+              </div>
+              <div class="pvp-host-meta">
+                <div class="pvp-code-row">
+                  <span class="pvp-code-label">ROOM</span>
+                  <span id="pvp-room-code" class="pvp-code-val">----</span>
+                </div>
+                <input id="pvp-share-url" class="pvp-url-input" type="text" readonly />
+                <div class="pvp-btn-row">
+                  <button id="btn-share-link" class="primary-btn">Share / Copy Link</button>
+                  <button id="btn-new-room" class="secondary-btn">New</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -146,6 +153,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=15"></script>
+  <script type="module" src="src/main.js?v=16"></script>
 </body>
 </html>

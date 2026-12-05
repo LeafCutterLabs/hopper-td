@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=15';
+} from './config.js?v=16';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);

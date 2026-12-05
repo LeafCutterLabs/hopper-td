@@ -12,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=15';
-import { sfx } from './audio.js?v=15';
+} from './config.js?v=16';
+import { sfx } from './audio.js?v=16';
 
 let nextId = 1;
 const uid = () => nextId++;

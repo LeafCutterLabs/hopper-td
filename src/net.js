@@ -14,6 +14,76 @@ const PEER_CONFIG = {
 };
 
 let peerJsPromise = null;
+let qrLibPromise = null;
+
+function loadQrLib() {
+  if (typeof window !== 'undefined' && typeof window.qrcode === 'function') {
+    return Promise.resolve(window.qrcode);
+  }
+  if (qrLibPromise) return qrLibPromise;
+
+  const urls = [
+    'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js',
+    'https://unpkg.com/qrcode-generator@1.4.4/qrcode.min.js',
+  ];
+
+  qrLibPromise = new Promise((resolve, reject) => {
+    let idx = 0;
+    const tryNext = () => {
+      if (idx >= urls.length) {
+        qrLibPromise = null;
+        reject(new Error('Could not load QR generator'));
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = urls[idx++];
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.qrcode === 'function') resolve(window.qrcode);
+        else tryNext();
+      };
+      script.onerror = () => tryNext();
+      document.head.appendChild(script);
+    };
+    tryNext();
+  });
+
+  return qrLibPromise;
+}
+
+export async function renderQrToCanvas(canvas, text) {
+  if (!canvas || !text) return false;
+  try {
+    const qrcode = await loadQrLib();
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+
+    const count = qr.getModuleCount();
+    const quiet = 3; // crisp white quiet zone for instant phone camera scanning
+    const total = count + quiet * 2;
+    const scale = Math.max(4, Math.floor(240 / total));
+    const size = total * scale;
+
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = '#090e1a';
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+        }
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function loadPeerJS() {
   if (typeof window !== 'undefined' && window.Peer) {

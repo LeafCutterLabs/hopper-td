@@ -4,18 +4,19 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=15';
-import { GameEngine } from './game.js?v=15';
-import { GameRenderer } from './renderer.js?v=15';
-import { sfx } from './audio.js?v=15';
+} from './config.js?v=16';
+import { GameEngine } from './game.js?v=16';
+import { GameRenderer } from './renderer.js?v=16';
+import { sfx } from './audio.js?v=16';
 import {
   RoomConnection,
   buildRoomUrl,
   generateRoomCode,
   readRoomFromUrl,
+  renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=15';
+} from './net.js?v=16';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -70,6 +71,7 @@ const elPvpHostBox = document.getElementById('pvp-host-box');
 const elPvpEntryBox = document.getElementById('pvp-entry-box');
 const elPvpRoomCode = document.getElementById('pvp-room-code');
 const elPvpShareUrl = document.getElementById('pvp-share-url');
+const elPvpQrCanvas = document.getElementById('pvp-qr-canvas');
 const elBtnCreateRoom = document.getElementById('btn-create-room');
 const elBtnShareLink = document.getElementById('btn-share-link');
 const elBtnNewRoom = document.getElementById('btn-new-room');
@@ -226,6 +228,7 @@ function showHostRoomUI(code) {
   elPvpHostBox.classList.remove('hidden');
   elPvpEntryBox.classList.add('hidden');
   elBtnLeavePvp.classList.remove('hidden');
+  renderQrToCanvas(elPvpQrCanvas, url);
 }
 
 function showEntryRoomUI() {
