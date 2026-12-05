@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=9';
+} from './config.js?v=10';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -566,19 +566,20 @@ export class GameRenderer {
     const stats = engine.getTowerStats(tower);
     const next = stats.nextLevelData;
     const canAfford = next && engine.sides.player.energy >= next.upgradeCost;
+    const refund = Math.round(tower.totalInvested * GAME_CONFIG.sellRefundRatio);
 
-    const text = next ? `⬆ ${next.upgradeCost}⚡` : '★ MAX';
-    const pw = next ? 58 : 48;
     const ph = 20;
-    const px = tower.x - pw / 2;
-    // Flip below tower if near very top edge
-    const py = tower.y < 52 ? tower.y + 22 : tower.y - 38;
+
+    // UP pill: Upgrade (always strictly above tower, clamped inside canvas)
+    const upText = next ? `⬆ ${next.upgradeCost}⚡` : '★ MAX';
+    const upW = next ? 60 : 50;
+    const upCenterY = Math.max(14, tower.y - 29);
+    const upX = tower.x - upW / 2;
+    const upY = upCenterY - ph / 2;
 
     ctx.save();
-    drawRoundRect(ctx, px, py, pw, ph, 10);
-    ctx.fillStyle = canAfford
-      ? 'rgba(245, 158, 11, 0.96)'
-      : 'rgba(15, 23, 42, 0.9)';
+    drawRoundRect(ctx, upX, upY, upW, ph, 10);
+    ctx.fillStyle = canAfford ? 'rgba(245, 158, 11, 0.96)' : 'rgba(15, 23, 42, 0.92)';
     ctx.strokeStyle = canAfford
       ? '#fef08a'
       : next
@@ -592,7 +593,24 @@ export class GameRenderer {
     ctx.font = '800 10.5px "Inter", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, tower.x, py + ph / 2 + 0.5);
+    ctx.fillText(upText, tower.x, upCenterY + 0.5);
+
+    // DOWN pill: Sell (always strictly below tower, clamped inside canvas)
+    const downText = `⬇ +${refund}⚡`;
+    const downW = 60;
+    const downCenterY = Math.min(CANVAS_H - 14, tower.y + 29);
+    const downX = tower.x - downW / 2;
+    const downY = downCenterY - ph / 2;
+
+    drawRoundRect(ctx, downX, downY, downW, ph, 10);
+    ctx.fillStyle = 'rgba(159, 18, 57, 0.92)';
+    ctx.strokeStyle = '#fda4af';
+    ctx.lineWidth = 1.4;
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffe4e6';
+    ctx.fillText(downText, tower.x, downCenterY + 0.5);
     ctx.restore();
   }
 

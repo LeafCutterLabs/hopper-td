@@ -1,13 +1,14 @@
 import {
+  CANVAS_H,
   GAME_CONFIG,
   MID_X,
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=9';
-import { GameEngine } from './game.js?v=9';
-import { GameRenderer } from './renderer.js?v=9';
-import { sfx } from './audio.js?v=9';
+} from './config.js?v=10';
+import { GameEngine } from './game.js?v=10';
+import { GameRenderer } from './renderer.js?v=10';
+import { sfx } from './audio.js?v=10';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -413,13 +414,22 @@ function handleBoardTap(clientX, clientY, isTouch) {
   if (engine.winner) return;
   const pos = renderer.clientToWorld(clientX, clientY);
 
-  // Check if tapping the on-map ⬆ upgrade pill floating above the currently selected tower
+  // Check if tapping the on-map UP (Upgrade) or DOWN (Sell) pills around the selected tower
   if (engine.selectedTowerId) {
     const selTower = engine.sides.player.towers.find((t) => t.id === engine.selectedTowerId);
     if (selTower) {
-      const pillCenterY = selTower.y < 52 ? selTower.y + 32 : selTower.y - 28;
-      if (Math.abs(pos.x - selTower.x) <= (isTouch ? 36 : 32) && Math.abs(pos.y - pillCenterY) <= (isTouch ? 18 : 14)) {
+      const hitX = isTouch ? 36 : 32;
+      const hitY = isTouch ? 16 : 12;
+      const upCenterY = Math.max(14, selTower.y - 29);
+      const downCenterY = Math.min(CANVAS_H - 14, selTower.y + 29);
+
+      if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - upCenterY) <= hitY) {
         tryUpgradeSelectedTower(selTower);
+        syncUI();
+        return;
+      }
+      if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - downCenterY) <= hitY) {
+        engine.sellTower('player', selTower.id);
         syncUI();
         return;
       }
