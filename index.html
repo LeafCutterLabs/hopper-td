@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="app-shell">
@@ -54,8 +54,8 @@
           <ul class="help-list">
             <li><strong>Time-Step Hopper:</strong> Pick or drag a shape (<span style="color:#38bdf8">▲</span> <span style="color:#e879f9">◆</span> <span style="color:#fb923c">⬡</span>) onto the 3 colored lane tracks across beats <code>1–6</code>. Drag placed chips to reorder, tap to remove, then press <strong>▶</strong> to launch!</li>
             <li><strong>RPS Clashes:</strong> <strong style="color:#38bdf8">▲</strong> beats <strong style="color:#e879f9">◆</strong> · <strong style="color:#e879f9">◆</strong> beats <strong style="color:#fb923c">⬡</strong> (+EMP) · <strong style="color:#fb923c">⬡</strong> beats <strong style="color:#38bdf8">▲</strong>.</li>
-            <li><strong>Towers (Anytime):</strong> Tap a tower (<span style="color:#22d3ee">■</span> Rapid · <span style="color:#f59e0b">⬣</span> Splash · <span style="color:#c084fc">▲</span> Slow/Pierce) then tap any hex pad on your side. Tap a built tower to <strong>⬆ Upgrade</strong> (+⚡/s &amp; power) or <strong>🗑 Sell</strong>.</li>
-            <li><strong>Upgrades:</strong> Tap <strong>⬆ II/III/IV</strong> on the Hopper to boost all wave units.</li>
+            <li><strong>Towers (Anytime):</strong> Tap a tower (<span style="color:#22d3ee">■</span> Rapid · <span style="color:#f59e0b">⬣</span> Splash · <span style="color:#c084fc">▲</span> Slow/Pierce) then tap any hex pad on your side. <strong>Double-tap</strong> an existing tower to upgrade it instantly (+⚡/s &amp; power)!</li>
+            <li><strong>Individual Unit Tiers:</strong> Tap the gold <strong>⬆</strong> cap beside <span style="color:#38bdf8">▲</span>, <span style="color:#e879f9">◆</span>, or <span style="color:#fb923c">⬡</span> to upgrade that specific unit (Tier I → IV).</li>
           </ul>
           <button id="btn-close-help" class="primary-btn">▶ Got It</button>
         </div>
@@ -95,7 +95,6 @@
           </div>
           <div class="seq-actions">
             <span id="hopper-count-badge" class="count-badge">0/6</span>
-            <button id="btn-upgrade-hopper" class="tier-btn" title="Upgrade Hopper Tier (T)">⬆ II · 68⚡</button>
             <button id="btn-clear-hopper" class="icon-mini-btn" title="Clear Hopper" disabled>↺</button>
             <button id="btn-start-wave" class="play-btn" title="Start Wave (Space)">▶</button>
             <button id="btn-close-ls-hopper" class="ls-close-btn" title="Close">✕</button>
@@ -108,6 +107,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=7"></script>
+  <script type="module" src="src/main.js?v=8"></script>
 </body>
 </html>

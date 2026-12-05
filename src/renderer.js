@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=7';
+} from './config.js?v=8';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -602,6 +602,18 @@ export class GameRenderer {
     const ratio = Math.max(0, u.hp / u.maxHp);
     ctx.fillStyle = isPlayer ? '#38bdf8' : '#fb7185';
     ctx.fillRect(bx, by, bw * ratio, bh);
+
+    // Gold Tier pips below unit when upgraded (Tier II..IV)
+    if ((u.tier || 1) >= 2) {
+      const pipCount = u.tier - 1;
+      for (let i = 0; i < pipCount; i++) {
+        const px = (i - (pipCount - 1) / 2) * 5;
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(px, u.radius + 7, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     ctx.restore();
   }

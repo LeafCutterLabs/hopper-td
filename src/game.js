@@ -4,15 +4,15 @@ import {
   CORES,
   DIFFICULTIES,
   GAME_CONFIG,
-  HOPPER_TIERS,
   MID_X,
   PLAYER_PADS,
   TOWERS,
+  UNIT_TIERS,
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=7';
-import { sfx } from './audio.js?v=7';
+} from './config.js?v=8';
+import { sfx } from './audio.js?v=8';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -82,7 +82,7 @@ function createSideState(side) {
     core: { ...CORES[side], hitFlash: 0 },
     pads: createPadsForSide(side),
     towers: [],
-    hopperTier: 1, // 1..4 — scales unit HP/DMG/Speed for late-game breakthroughs!
+    unitTiers: { striker: 1, breaker: 1, bulwark: 1 }, // Independent Tier I..IV per unit!
     hopper: [], // slots planned for current round (locked during battle!)
     deployQueue: [], // active units still waiting to step out of Core this round
     deployCooldown: 0,
@@ -269,30 +269,49 @@ export class GameEngine {
     return true;
   }
 
-  getHopperTierInfo(side) {
+  getUnitTierInfo(side, unitId) {
     const s = this.sides[side];
-    const current = HOPPER_TIERS[s.hopperTier - 1];
-    const next = HOPPER_TIERS[s.hopperTier] || null;
-    return { current, next };
+    const lvl = s.unitTiers[unitId] || 1;
+    const current = UNIT_TIERS[lvl - 1];
+    const next = UNIT_TIERS[lvl] || null;
+    return { level: lvl, current, next };
   }
 
-  upgradeHopperTier(side) {
+  upgradeUnitTier(side, unitId) {
     if (this.winner) return false;
     const s = this.sides[side];
-    const next = HOPPER_TIERS[s.hopperTier];
-    if (!next || s.energy < next.upgradeCost) return false;
+    const lvl = s.unitTiers[unitId] || 1;
+    const next = UNIT_TIERS[lvl];
+    const uDef = UNITS[unitId];
+    if (!next || !uDef || s.energy < next.upgradeCost) return false;
+
     s.energy -= next.upgradeCost;
-    s.hopperTier += 1;
-    this.spawnParticles(s.core.x, s.core.y, '#fde047', 16, 110);
+    s.unitTiers[unitId] = lvl + 1;
+    this.spawnParticles(s.core.x, s.core.y, uDef.color, 16, 110);
     this.addFloatText(
-      s.core.x + (side === 'player' ? 54 : -54),
+      s.core.x + (side === 'player' ? 52 : -52),
       s.core.y - 34,
-      `HOPPER ${next.name}!`,
-      '#fde047',
+      `${uDef.rpsIcon} ${next.name}!`,
+      uDef.color,
       1.3
     );
     if (side === 'player') sfx.upgradeTower();
     return true;
+  }
+
+  // Backward-compatible helper for simulators: upgrades the lowest-tier unit type
+  getHopperTierInfo(side) {
+    const s = this.sides[side];
+    const ids = ['striker', 'breaker', 'bulwark'];
+    ids.sort((a, b) => (s.unitTiers[a] || 1) - (s.unitTiers[b] || 1));
+    return this.getUnitTierInfo(side, ids[0]);
+  }
+
+  upgradeHopperTier(side) {
+    const s = this.sides[side];
+    const ids = ['striker', 'breaker', 'bulwark'];
+    ids.sort((a, b) => (s.unitTiers[a] || 1) - (s.unitTiers[b] || 1));
+    return this.upgradeUnitTier(side, ids[0]);
   }
 
   // Hopper can ONLY be modified during Prep Phase!
@@ -483,7 +502,8 @@ export class GameEngine {
     if (slot) slot.deployed = true;
 
     const def = UNITS[item.unitId];
-    const tier = HOPPER_TIERS[s.hopperTier - 1];
+    const unitTierLvl = s.unitTiers[item.unitId] || 1;
+    const tier = UNIT_TIERS[unitTierLvl - 1];
     const extraRounds = Math.max(0, this.round - GAME_CONFIG.escalationStartRound + 1);
     const roundHpMult = 1 + extraRounds * GAME_CONFIG.escalationHpPerRound;
     const roundSpdMult = 1 + extraRounds * GAME_CONFIG.escalationSpeedPerRound;
@@ -508,7 +528,7 @@ export class GameEngine {
       speed: def.speed * item.speedMult * tier.speedMult * roundSpdMult,
       clashDmg: Math.round(def.clashDmg * item.clashMult * tier.dmgMult * (1 + extraRounds * 0.08)),
       armor: def.armor,
-      bounty: Math.round(def.bounty * (1 + (s.hopperTier - 1) * 0.25)),
+      bounty: Math.round(def.bounty * (1 + (unitTierLvl - 1) * 0.25)),
       coreDamage: def.coreDamage + tier.coreDmgBonus + (item.coreDmgBonus || 0),
       radius: def.radius,
       slowTimer: 0,
@@ -516,7 +536,7 @@ export class GameEngine {
       hitFlash: 0,
       empCooldown: def.empInterval ? 1.2 : 0,
       hasSynergy: item.hasSynergy,
-      tier: s.hopperTier,
+      tier: unitTierLvl,
       clashing: false,
       clashCooldown: 0.15,
       counterShown: false,
@@ -991,23 +1011,13 @@ export class GameEngine {
     this.floatTexts.push({ x, y, text, color, life, maxLife: life });
   }
 
-  // AI Prep Phase: plan Hopper wave for the round, upgrade Hopper Tier when rich, and adapt RPS mix!
+  // AI Prep Phase: plan Hopper wave for the round, specialize individual unit tiers, and adapt RPS mix!
   aiPrepareRoundHopper() {
     this.aiPreparedRound = this.round;
     const ai = this.sides.ai;
     const player = this.sides.player;
 
-    // Upgrade Hopper Tier if AI has surplus economy
-    const tierInfo = this.getHopperTierInfo('ai');
-    if (tierInfo.next && ai.energy >= tierInfo.next.upgradeCost + 90 && this.round >= 3) {
-      this.upgradeHopperTier('ai');
-    }
-
-    // Reserve some energy for mid-round reactive towers!
-    const desiredReserve = Math.min(ai.energy * (1 - this.difficulty.aiPrepBudgetRatio), 65);
-    const maxUnitsForRound = Math.min(GAME_CONFIG.hopperMaxSlots, 2 + this.round);
-
-    // Determine player's favorite unit type from previous round to counter
+    // Determine player's favorite unit type from previous wave to counter
     const counts = player.lastRoundUnitCounts;
     let counterType = null;
     const maxCount = Math.max(counts.striker, counts.breaker, counts.bulwark);
@@ -1016,6 +1026,19 @@ export class GameEngine {
       else if (counts.breaker === maxCount) counterType = 'striker';
       else counterType = 'breaker';
     }
+
+    // Upgrade an individual unit tier starting Wave 3 when AI has solid surplus
+    if (this.round >= 3) {
+      const targetUnit = counterType || ['striker', 'breaker', 'bulwark'][Math.floor(Math.random() * 3)];
+      const info = this.getUnitTierInfo('ai', targetUnit);
+      if (info.next && ai.energy >= info.next.upgradeCost + 105) {
+        this.upgradeUnitTier('ai', targetUnit);
+      }
+    }
+
+    // Reserve some energy for mid-round reactive towers!
+    const desiredReserve = Math.min(ai.energy * (1 - this.difficulty.aiPrepBudgetRatio), 65);
+    const maxUnitsForRound = Math.min(GAME_CONFIG.hopperMaxSlots, 2 + this.round);
 
     // Scout player's weakest lane
     const playerLaneDef = [0, 0, 0];

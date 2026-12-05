@@ -8,7 +8,7 @@ export const GAME_CONFIG = {
   prepDurationSec: 15,
   hopperMaxSlots: 6,
   hopperBeats: 6,
-  beatIntervalSec: 0.95,
+  beatIntervalSec: 0.72,
   hopperSpawnIntervalSec: 0.6,
   sellRefundRatio: 0.7,
   clashRange: 22,
@@ -18,13 +18,14 @@ export const GAME_CONFIG = {
   escalationSpeedPerRound: 0.03,
 };
 
-// Hopper Tier Upgrades — lets strong economies scale their 6-unit waves to crack heavy tower defenses!
-export const HOPPER_TIERS = [
-  { level: 1, name: 'Tier I', upgradeCost: 0, hpMult: 1.0, dmgMult: 1.0, speedMult: 1.0, coreDmgBonus: 0 },
-  { level: 2, name: 'Tier II', upgradeCost: 68, hpMult: 1.48, dmgMult: 1.38, speedMult: 1.08, coreDmgBonus: 0 },
-  { level: 3, name: 'Tier III', upgradeCost: 128, hpMult: 2.12, dmgMult: 1.85, speedMult: 1.16, coreDmgBonus: 1 },
-  { level: 4, name: 'Tier IV', upgradeCost: 195, hpMult: 2.9, dmgMult: 2.4, speedMult: 1.24, coreDmgBonus: 2 },
+// Individual Unit Tier Upgrades — specialize in Striker, Breaker, or Bulwark (Tier I -> IV)!
+export const UNIT_TIERS = [
+  { level: 1, name: 'I', upgradeCost: 0, hpMult: 1.0, dmgMult: 1.0, speedMult: 1.0, coreDmgBonus: 0 },
+  { level: 2, name: 'II', upgradeCost: 45, hpMult: 1.45, dmgMult: 1.36, speedMult: 1.08, coreDmgBonus: 0 },
+  { level: 3, name: 'III', upgradeCost: 85, hpMult: 2.05, dmgMult: 1.82, speedMult: 1.16, coreDmgBonus: 1 },
+  { level: 4, name: 'IV', upgradeCost: 135, hpMult: 2.8, dmgMult: 2.35, speedMult: 1.24, coreDmgBonus: 2 },
 ];
+export const HOPPER_TIERS = UNIT_TIERS;
 
 // Unified connected battlefield dimensions
 export const CANVAS_W = 1124;

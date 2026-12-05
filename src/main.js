@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=7';
-import { GameEngine } from './game.js?v=7';
-import { GameRenderer } from './renderer.js?v=7';
-import { sfx } from './audio.js?v=7';
+} from './config.js?v=8';
+import { GameEngine } from './game.js?v=8';
+import { GameRenderer } from './renderer.js?v=8';
+import { sfx } from './audio.js?v=8';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -41,7 +41,6 @@ const elTowerInspector = document.getElementById('tower-inspector');
 const elHopperPanel = document.getElementById('hopper-panel');
 const elUnitPalette = document.getElementById('unit-palette');
 const elHopperCountBadge = document.getElementById('hopper-count-badge');
-const elBtnUpgradeHopper = document.getElementById('btn-upgrade-hopper');
 const elBtnClearHopper = document.getElementById('btn-clear-hopper');
 const elBtnStartWave = document.getElementById('btn-start-wave');
 const elSeqGrid = document.getElementById('seq-grid');
@@ -109,25 +108,35 @@ function initTowerButtons() {
   }
 }
 
-// Build 1-Line Draggable & Selectable Unit Palette (inline shape + cost!)
+// Build 1-Line Draggable & Selectable Unit Palette + Individual Unit Tier Upgrade Caps!
+const unitPaletteControls = []; // [{ unit, groupEl, pillBtn, pipsEl, upBtn }]
+
 function initUnitPalette() {
   elUnitPalette.innerHTML = '';
+  unitPaletteControls.length = 0;
+
   for (const u of UNIT_LIST) {
-    const btn = document.createElement('button');
-    btn.className = 'unit-pill';
-    btn.dataset.unitId = u.id;
-    btn.draggable = true;
-    btn.style.setProperty('--pill-color', u.color);
-    btn.title = `${u.name} (${u.role}) — ${u.cost}⚡ — Click or Drag onto grid`;
-    btn.innerHTML = `
+    const groupEl = document.createElement('div');
+    groupEl.className = 'unit-group';
+    groupEl.style.setProperty('--pill-color', u.color);
+
+    const pillBtn = document.createElement('button');
+    pillBtn.className = 'unit-pill';
+    pillBtn.dataset.unitId = u.id;
+    pillBtn.draggable = true;
+    pillBtn.title = `${u.name} (${u.role}) — ${u.cost}⚡ — Click or Drag onto grid`;
+    pillBtn.innerHTML = `
       <span class="shape-icon shape-${u.shape}" style="background:${u.color}"></span>
       <span class="chip-cost">${u.cost}⚡</span>
+      <span class="unit-tier-pips"></span>
     `;
-    btn.addEventListener('click', () => {
+    const pipsEl = pillBtn.querySelector('.unit-tier-pips');
+
+    pillBtn.addEventListener('click', () => {
       selectedUnitId = u.id;
       syncUI();
     });
-    btn.addEventListener('dragstart', (e) => {
+    pillBtn.addEventListener('dragstart', (e) => {
       if (engine.isHopperLocked()) {
         e.preventDefault();
         return;
@@ -138,11 +147,26 @@ function initUnitPalette() {
       e.dataTransfer.setData('text/plain', `palette:${u.id}`);
       syncUI();
     });
-    btn.addEventListener('dragend', () => {
+    pillBtn.addEventListener('dragend', () => {
       dragPayload = null;
       clearDragHover();
     });
-    elUnitPalette.appendChild(btn);
+
+    const upBtn = document.createElement('button');
+    upBtn.className = 'unit-up-btn';
+    upBtn.dataset.upgradeUnitId = u.id;
+    upBtn.title = `Upgrade ${u.name} Tier`;
+    upBtn.textContent = '⬆45';
+    upBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      engine.upgradeUnitTier('player', u.id);
+      syncUI();
+    });
+
+    groupEl.appendChild(pillBtn);
+    groupEl.appendChild(upBtn);
+    elUnitPalette.appendChild(groupEl);
+    unitPaletteControls.push({ unit: u, groupEl, pillBtn, pipsEl, upBtn });
   }
 }
 
@@ -246,11 +270,6 @@ function triggerStartWave() {
 elBtnStartWave.addEventListener('click', triggerStartWave);
 elBtnMobileStart.addEventListener('click', triggerStartWave);
 elBtnLandscapeStart.addEventListener('click', triggerStartWave);
-
-elBtnUpgradeHopper.addEventListener('click', () => {
-  engine.upgradeHopperTier('player');
-  syncUI();
-});
 
 elBtnClearHopper.addEventListener('click', () => {
   engine.clearHopper('player');
@@ -374,7 +393,10 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 handleViewportResize();
 
-// Canvas Tap / Click Interactions
+// Canvas Tap / Click Interactions (Single tap selects tower; Double-tap upgrades it instantly!)
+let lastTappedTowerId = null;
+let lastTappedTowerTime = 0;
+
 function handleBoardTap(clientX, clientY, isTouch) {
   setMenuOpen(false);
   if (engine.winner) return;
@@ -393,14 +415,42 @@ function handleBoardTap(clientX, clientY, isTouch) {
     }
     if (closestPad) {
       if (closestPad.towerId !== null) {
+        const now = performance.now();
+        const isDoubleTap =
+          closestPad.towerId === lastTappedTowerId && now - lastTappedTowerTime <= 480;
+
         engine.selectedTowerId = closestPad.towerId;
+
+        if (isDoubleTap) {
+          lastTappedTowerTime = 0;
+          const tower = engine.sides.player.towers.find((t) => t.id === closestPad.towerId);
+          if (tower) {
+            const upgraded = engine.upgradeTower('player', tower.id);
+            if (!upgraded) {
+              const stats = engine.getTowerStats(tower);
+              if (!stats.nextLevelData) {
+                engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
+              } else {
+                engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
+              }
+            }
+          }
+        } else {
+          lastTappedTowerId = closestPad.towerId;
+          lastTappedTowerTime = now;
+        }
+
         if (isPortraitPhone()) setMobileTab('defense');
       } else if (engine.selectedBuildTower) {
+        lastTappedTowerId = null;
+        lastTappedTowerTime = 0;
         engine.placeTower('player', closestPad.id, engine.selectedBuildTower);
       }
       syncUI();
       return;
     }
+    lastTappedTowerId = null;
+    lastTappedTowerTime = 0;
     engine.selectedTowerId = null;
     syncUI();
   }
@@ -450,7 +500,7 @@ window.addEventListener('keydown', (e) => {
     engine.upgradeTower('player', engine.selectedTowerId);
     syncUI();
   } else if (key === 't') {
-    engine.upgradeHopperTier('player');
+    engine.upgradeUnitTier('player', selectedUnitId);
     syncUI();
   } else if (e.code === 'Space') {
     e.preventDefault();
@@ -497,32 +547,39 @@ function syncUI() {
     btn.classList.toggle('cant-afford', p.energy < def.cost);
   });
 
-  // Unit Palette Pills
+  // Unit Palette Pills + Individual Unit Tier Upgrade Caps
   const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;
-  elUnitPalette.querySelectorAll('.unit-pill').forEach((btn) => {
-    const id = btn.dataset.unitId;
-    const def = UNITS[id];
-    btn.disabled = locked;
-    btn.classList.toggle('selected', !locked && selectedUnitId === id);
-    btn.classList.toggle('cant-afford', locked || hopperFull || p.energy < def.cost);
-  });
+  for (const ctrl of unitPaletteControls) {
+    const u = ctrl.unit;
+    const tierInfo = engine.getUnitTierInfo('player', u.id);
+    ctrl.groupEl.classList.toggle('selected', !locked && selectedUnitId === u.id);
+    ctrl.pillBtn.disabled = locked;
+    ctrl.pillBtn.classList.toggle('cant-afford', locked || hopperFull || p.energy < u.cost);
 
-  // Hopper Actions & Tier Button
+    const pipCount = Math.max(0, tierInfo.level - 1);
+    if (ctrl.pipsEl.childElementCount !== pipCount) {
+      ctrl.pipsEl.innerHTML = '<span class="tier-pip"></span>'.repeat(pipCount);
+    }
+
+    if (tierInfo.next) {
+      ctrl.upBtn.classList.remove('maxed');
+      ctrl.upBtn.textContent = `⬆${tierInfo.next.upgradeCost}`;
+      ctrl.upBtn.title = `Upgrade ${u.name} to Tier ${tierInfo.next.name} (${tierInfo.next.upgradeCost}⚡)`;
+      ctrl.upBtn.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
+    } else {
+      ctrl.upBtn.classList.add('maxed');
+      ctrl.upBtn.textContent = '★IV';
+      ctrl.upBtn.title = `${u.name} Max Tier IV`;
+      ctrl.upBtn.disabled = true;
+    }
+  }
+
+  // Hopper Actions
   elHopperPanel.classList.toggle('locked', locked);
   elHopperCountBadge.textContent = locked
     ? `🔒 ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`
     : `${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`;
   elBtnClearHopper.disabled = locked || p.hopper.length === 0;
-
-  const tierInfo = engine.getHopperTierInfo('player');
-  if (tierInfo.next) {
-    const roman = ['I', 'II', 'III', 'IV'][tierInfo.next.level - 1] || tierInfo.next.level;
-    elBtnUpgradeHopper.textContent = `⬆ ${roman} · ${tierInfo.next.upgradeCost}⚡`;
-    elBtnUpgradeHopper.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
-  } else {
-    elBtnUpgradeHopper.textContent = '★ IV';
-    elBtnUpgradeHopper.disabled = true;
-  }
 
   // Play Buttons & Mobile Tabs
   const isPrep = engine.phase === 'prep';
@@ -554,8 +611,9 @@ function syncUI() {
       ? Math.floor(engine.waveElapsed / GAME_CONFIG.beatIntervalSec)
       : -1;
 
+  const tiersKey = `${p.unitTiers.striker}${p.unitTiers.breaker}${p.unitTiers.bulwark}`;
   const gridKey =
-    `${engine.phase}|${activeBeat}|` +
+    `${engine.phase}|${activeBeat}|${tiersKey}|` +
     p.hopper.map((h) => `${h.lane}:${h.beat}:${h.unitId}:${h.deployed ? 1 : 0}`).join(',');
 
   if (gridKey !== lastGridKey) {
@@ -573,13 +631,18 @@ function syncUI() {
 
       if (item) {
         const uDef = UNITS[item.unitId];
+        const uTier = p.unitTiers[item.unitId] || 1;
+        const pipHtml =
+          uTier >= 2
+            ? `<span class="cell-pips">${'<span class="tier-pip"></span>'.repeat(uTier - 1)}</span>`
+            : '';
         c.el.classList.add('filled');
         c.el.classList.toggle('deployed', Boolean(item.deployed));
         c.el.draggable = !locked;
         c.el.style.setProperty('--cell-color', uDef.color);
         c.el.style.setProperty('--cell-bg', UNIT_BG_TINT[item.unitId] || 'rgba(56,189,248,0.22)');
         c.el.style.setProperty('--cell-glow', `${uDef.color}44`);
-        c.el.innerHTML = `<span class="shape-icon shape-lg shape-${uDef.shape}" style="background:${uDef.color}"></span>`;
+        c.el.innerHTML = `<span class="shape-icon shape-lg shape-${uDef.shape}" style="background:${uDef.color}"></span>${pipHtml}`;
       } else {
         c.el.classList.remove('filled', 'deployed');
         c.el.draggable = false;
