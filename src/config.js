@@ -6,7 +6,7 @@ export const GAME_CONFIG = {
   roundTowerEcoMult: 4.0, // Between-round payout multiplier on tower generators
   battleTowerBuildSec: 2.0, // Mid-round tower boot-up delay (Prep towers start ready!)
   prepDurationSec: 15,
-  hopperMaxSlots: 6,
+  hopperMaxSlots: 3, // Base Lv 1 slot cap (scales up to 12 at Lv 5!)
   hopperBeats: 6,
   beatIntervalSec: 0.72,
   hopperSpawnIntervalSec: 0.6,
@@ -17,6 +17,15 @@ export const GAME_CONFIG = {
   escalationHpPerRound: 0.14,
   escalationSpeedPerRound: 0.03,
 };
+
+// Hopper Slot Levels (Lv 1 -> Lv 5): expand max units per wave from 3 up to 12!
+export const HOPPER_SLOT_LEVELS = [
+  { level: 1, slots: 3, upgradeCost: 0 },
+  { level: 2, slots: 5, upgradeCost: 40 },
+  { level: 3, slots: 7, upgradeCost: 75 },
+  { level: 4, slots: 9, upgradeCost: 115 },
+  { level: 5, slots: 12, upgradeCost: 165 },
+];
 
 // Individual Unit Tier Upgrades — specialize in Striker, Breaker, or Bulwark (Tier I -> IV)!
 export const UNIT_TIERS = [

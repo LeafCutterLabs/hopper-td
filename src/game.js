@@ -4,6 +4,7 @@ import {
   CORES,
   DIFFICULTIES,
   GAME_CONFIG,
+  HOPPER_SLOT_LEVELS,
   MID_X,
   PLAYER_PADS,
   TOWERS,
@@ -11,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=10';
-import { sfx } from './audio.js?v=10';
+} from './config.js?v=11';
+import { sfx } from './audio.js?v=11';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -82,6 +83,7 @@ function createSideState(side) {
     core: { ...CORES[side], hitFlash: 0 },
     pads: createPadsForSide(side),
     towers: [],
+    slotLevel: 1, // Lv 1..5 -> 3, 5, 7, 9, 12 max units per wave!
     unitTiers: { striker: 1, breaker: 1, bulwark: 1 }, // Independent Tier I..IV per unit!
     hopper: [], // slots planned for current round (locked during battle!)
     deployQueue: [], // active units still waiting to step out of Core this round
@@ -268,6 +270,33 @@ export class GameEngine {
     return true;
   }
 
+  getHopperSlotInfo(side) {
+    const s = this.sides[side];
+    const lvl = s.slotLevel || 1;
+    const current = HOPPER_SLOT_LEVELS[lvl - 1];
+    const next = HOPPER_SLOT_LEVELS[lvl] || null;
+    return { level: lvl, maxSlots: current.slots, current, next };
+  }
+
+  upgradeHopperSlots(side) {
+    if (this.winner) return false;
+    const s = this.sides[side];
+    const info = this.getHopperSlotInfo(side);
+    if (!info.next || s.energy < info.next.upgradeCost) return false;
+    s.energy -= info.next.upgradeCost;
+    s.slotLevel += 1;
+    this.spawnParticles(s.core.x, s.core.y, '#38bdf8', 14, 100);
+    this.addFloatText(
+      s.core.x + (side === 'player' ? 54 : -54),
+      s.core.y - 34,
+      `SLOTS ${info.next.slots}!`,
+      '#38bdf8',
+      1.3
+    );
+    if (side === 'player') sfx.upgradeTower();
+    return true;
+  }
+
   getUnitTierInfo(side, unitId) {
     const s = this.sides[side];
     const lvl = s.unitTiers[unitId] || 1;
@@ -353,7 +382,8 @@ export class GameEngine {
       return true;
     }
 
-    if (s.hopper.length >= GAME_CONFIG.hopperMaxSlots) return false;
+    const maxSlots = this.getHopperSlotInfo(side).maxSlots;
+    if (s.hopper.length >= maxSlots) return false;
     if (s.energy < def.cost) return false;
 
     s.energy -= def.cost;
@@ -1026,6 +1056,17 @@ export class GameEngine {
       else counterType = 'breaker';
     }
 
+    // Upgrade Hopper Slots over time so AI scales from 3 -> 5 -> 7 -> 9 -> 12 slots!
+    const slotInfo = this.getHopperSlotInfo('ai');
+    if (
+      this.round >= 2 &&
+      slotInfo.next &&
+      ai.energy >= slotInfo.next.upgradeCost + 70 &&
+      Math.random() < 0.7
+    ) {
+      this.upgradeHopperSlots('ai');
+    }
+
     // Upgrade an individual unit tier starting Wave 3 when AI has solid surplus
     if (this.round >= 3) {
       const targetUnit = counterType || ['striker', 'breaker', 'bulwark'][Math.floor(Math.random() * 3)];
@@ -1037,7 +1078,8 @@ export class GameEngine {
 
     // Reserve some energy for mid-round reactive towers!
     const desiredReserve = Math.min(ai.energy * (1 - this.difficulty.aiPrepBudgetRatio), 65);
-    const maxUnitsForRound = Math.min(GAME_CONFIG.hopperMaxSlots, 2 + this.round);
+    const aiMaxSlots = this.getHopperSlotInfo('ai').maxSlots;
+    const maxUnitsForRound = Math.min(aiMaxSlots, 2 + this.round);
 
     // Scout player's weakest lane
     const playerLaneDef = [0, 0, 0];
@@ -1056,7 +1098,7 @@ export class GameEngine {
 
     while (
       loaded < maxUnitsForRound &&
-      ai.hopper.length < GAME_CONFIG.hopperMaxSlots &&
+      ai.hopper.length < aiMaxSlots &&
       ai.energy - desiredReserve >= UNITS.striker.cost
     ) {
       let pickType;

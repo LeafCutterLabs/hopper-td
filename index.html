@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div class="app-shell">
@@ -55,7 +55,7 @@
             <li><strong>Time-Step Hopper:</strong> Pick or drag a shape (<span style="color:#38bdf8">▲</span> <span style="color:#e879f9">◆</span> <span style="color:#fb923c">⬡</span>) onto the 3 colored lane tracks across beats <code>1–6</code>. Drag placed chips to reorder, tap to remove, then press <strong>▶</strong> to launch!</li>
             <li><strong>RPS Clashes:</strong> <strong style="color:#38bdf8">▲</strong> beats <strong style="color:#e879f9">◆</strong> · <strong style="color:#e879f9">◆</strong> beats <strong style="color:#fb923c">⬡</strong> (+EMP) · <strong style="color:#fb923c">⬡</strong> beats <strong style="color:#38bdf8">▲</strong>.</li>
             <li><strong>Towers (Anytime):</strong> Tap a tower (<span style="color:#22d3ee">■</span> Rapid · <span style="color:#f59e0b">⬣</span> Splash · <span style="color:#c084fc">▲</span> Slow/Pierce) then tap any hex pad on your side. Tap a built tower to pop its on-map controls: <strong>⬆ Up to upgrade</strong>, <strong>⬇ Down to sell</strong>!</li>
-            <li><strong>Individual Unit Tiers:</strong> Tap the gold <strong>⬆</strong> cap beside <span style="color:#38bdf8">▲</span>, <span style="color:#e879f9">◆</span>, or <span style="color:#fb923c">⬡</span> to upgrade that specific unit (Tier I → IV).</li>
+            <li><strong>Upgrades:</strong> Tap the gold <strong>⬆</strong> cap beside <span style="color:#38bdf8">▲</span>, <span style="color:#e879f9">◆</span>, or <span style="color:#fb923c">⬡</span> to upgrade individual unit tiers (I → IV), or tap <strong>+2 / +3</strong> beside your slot counter to upgrade Hopper capacity from <strong>3 → 5 → 7 → 9 → 12</strong> (Lv 1–5)!</li>
           </ul>
           <button id="btn-close-help" class="primary-btn">▶ Got It</button>
         </div>
@@ -64,7 +64,7 @@
 
     <!-- MOBILE PORTRAIT TAB BAR -->
     <nav class="mobile-deck-tabs" id="mobile-deck-tabs">
-      <button class="tab-btn active" data-tab="hopper" id="tab-btn-hopper">◫ 0/6</button>
+      <button class="tab-btn active" data-tab="hopper" id="tab-btn-hopper">◫ 0/3</button>
       <button class="tab-btn" data-tab="defense" id="tab-btn-defense">⬡ 0</button>
       <button class="tab-quick-start" id="btn-mobile-start" title="Start Wave">▶</button>
     </nav>
@@ -81,7 +81,7 @@
 
         <!-- Landscape-only quick Hopper drawer & Play button -->
         <div class="landscape-quick-actions" id="landscape-quick-actions">
-          <button id="btn-landscape-hopper" class="ls-action-btn" title="Open Hopper">◫ 0/6</button>
+          <button id="btn-landscape-hopper" class="ls-action-btn" title="Open Hopper">◫ 0/3</button>
           <button id="btn-landscape-start" class="ls-start-btn" title="Start Wave">▶</button>
         </div>
       </div>
@@ -94,7 +94,10 @@
             <span style="color:#38bdf8">▲</span>›<span style="color:#e879f9">◆</span>›<span style="color:#fb923c">⬡</span>›<span style="color:#38bdf8">▲</span>
           </div>
           <div class="seq-actions">
-            <span id="hopper-count-badge" class="count-badge">0/6</span>
+            <div class="slot-group" id="slot-group">
+              <span id="hopper-count-badge" class="slot-count">0/3</span>
+              <button id="btn-upgrade-slots" class="slot-up-btn" title="Upgrade Hopper Slots (Lv 1 → 5)">+2·40⚡</button>
+            </div>
             <button id="btn-clear-hopper" class="icon-mini-btn" title="Clear Hopper" disabled>↺</button>
             <button id="btn-start-wave" class="play-btn" title="Start Wave (Space)">▶</button>
             <button id="btn-close-ls-hopper" class="ls-close-btn" title="Close">✕</button>
@@ -107,6 +110,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=10"></script>
+  <script type="module" src="src/main.js?v=11"></script>
 </body>
 </html>

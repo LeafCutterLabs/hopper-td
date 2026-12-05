@@ -5,10 +5,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=10';
-import { GameEngine } from './game.js?v=10';
-import { GameRenderer } from './renderer.js?v=10';
-import { sfx } from './audio.js?v=10';
+} from './config.js?v=11';
+import { GameEngine } from './game.js?v=11';
+import { GameRenderer } from './renderer.js?v=11';
+import { sfx } from './audio.js?v=11';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -42,6 +42,7 @@ const elTowerInspector = document.getElementById('tower-inspector');
 const elHopperPanel = document.getElementById('hopper-panel');
 const elUnitPalette = document.getElementById('unit-palette');
 const elHopperCountBadge = document.getElementById('hopper-count-badge');
+const elBtnUpgradeSlots = document.getElementById('btn-upgrade-slots');
 const elBtnClearHopper = document.getElementById('btn-clear-hopper');
 const elBtnStartWave = document.getElementById('btn-start-wave');
 const elSeqGrid = document.getElementById('seq-grid');
@@ -274,6 +275,11 @@ elBtnLandscapeStart.addEventListener('click', triggerStartWave);
 
 elBtnClearHopper.addEventListener('click', () => {
   engine.clearHopper('player');
+  syncUI();
+});
+
+elBtnUpgradeSlots.addEventListener('click', () => {
+  engine.upgradeHopperSlots('player');
   syncUI();
 });
 
@@ -562,7 +568,9 @@ function syncUI() {
   });
 
   // Unit Palette Pills + Individual Unit Tier Upgrade Caps
-  const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;
+  const slotInfo = engine.getHopperSlotInfo('player');
+  const maxSlots = slotInfo.maxSlots;
+  const hopperFull = p.hopper.length >= maxSlots;
   for (const ctrl of unitPaletteControls) {
     const u = ctrl.unit;
     const tierInfo = engine.getUnitTierInfo('player', u.id);
@@ -588,12 +596,25 @@ function syncUI() {
     }
   }
 
-  // Hopper Actions
+  // Hopper Actions & Slot Capacity Level (Lv 1 -> Lv 5: 3 -> 5 -> 7 -> 9 -> 12)
   elHopperPanel.classList.toggle('locked', locked);
   elHopperCountBadge.textContent = locked
-    ? `🔒 ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`
-    : `${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`;
+    ? `🔒 ${p.hopper.length}/${maxSlots}`
+    : `${p.hopper.length}/${maxSlots}`;
   elBtnClearHopper.disabled = locked || p.hopper.length === 0;
+
+  if (slotInfo.next) {
+    const addSlots = slotInfo.next.slots - maxSlots;
+    elBtnUpgradeSlots.classList.remove('maxed');
+    elBtnUpgradeSlots.textContent = `+${addSlots}·${slotInfo.next.upgradeCost}⚡`;
+    elBtnUpgradeSlots.title = `Upgrade Slots Lv ${slotInfo.level} (${maxSlots}) → Lv ${slotInfo.next.level} (${slotInfo.next.slots}) for ${slotInfo.next.upgradeCost}⚡`;
+    elBtnUpgradeSlots.disabled = p.energy < slotInfo.next.upgradeCost || Boolean(engine.winner);
+  } else {
+    elBtnUpgradeSlots.classList.add('maxed');
+    elBtnUpgradeSlots.textContent = '★L5';
+    elBtnUpgradeSlots.title = `Hopper Slots Max Lv 5 (${maxSlots} slots)`;
+    elBtnUpgradeSlots.disabled = true;
+  }
 
   // Play Buttons & Mobile Tabs
   const isPrep = engine.phase === 'prep';
@@ -604,8 +625,8 @@ function syncUI() {
   elBtnLandscapeStart.disabled = !isPrep;
 
   const tabHopperLabel = locked
-    ? `🔒 ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`
-    : `◫ ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`;
+    ? `🔒 ${p.hopper.length}/${maxSlots}`
+    : `◫ ${p.hopper.length}/${maxSlots}`;
   elTabBtnHopper.textContent = tabHopperLabel;
   elBtnLandscapeHopper.textContent = tabHopperLabel;
   elTabBtnDefense.textContent = `⬡ ${p.towers.length}`;
