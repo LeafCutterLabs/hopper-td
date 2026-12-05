@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=17';
+} from './config.js?v=18';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -248,10 +248,8 @@ export class GameRenderer {
     for (const p of engine.projectiles) {
       ctx.save();
       ctx.fillStyle = p.color;
-      ctx.shadowColor = p.color;
-      ctx.shadowBlur = 8;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.type === 'mortar' ? 5 : 3.2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.type === 'mortar' ? 5 : 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -441,14 +439,11 @@ export class GameRenderer {
 
     ctx.strokeStyle = hitFlash > 0 ? '#ffffff' : color;
     ctx.lineWidth = 3;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = hitFlash > 0 ? 24 : 14 + beatPulse * 10;
     drawPolygon(ctx, x, y, radius, 8, Math.PI / 8);
     ctx.fillStyle = hitFlash > 0 ? 'rgba(244, 63, 94, 0.55)' : 'rgba(15, 23, 42, 0.94)';
     ctx.fill();
     ctx.stroke();
 
-    ctx.shadowBlur = 0;
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.24 + 0.54 * hpRatio;
     drawPolygon(ctx, x, y, Math.max(6, (radius - 6) * hpRatio), 8, Math.PI / 8);
