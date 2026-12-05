@@ -1,50 +1,42 @@
 # Hopper TD
 
-A playable **two-way, three-path tower defense** web prototype built with vanilla HTML5 Canvas and ES Modules (zero build step, crisp geometric stand-in graphics).
+A playable **round-based, two-way, three-path tower defense** web game built with vanilla HTML5 Canvas and ES Modules (zero build step, crisp geometric stand-in graphics).
+
+**Play Live:** https://leafcutterlabs.github.io/hopper-td/
 
 ## Core Mechanics
 
-- **Two-Way Mirrored Boards:** Defend your Core on the left while scouting and attacking the AI Opponent's mirrored 3-path board on the right.
-- **Three Tactical Paths:**
-  - **Path 1 (Top):** Balanced winding route.
-  - **Path 2 (Mid):** Shortest, fastest direct assault lane.
-  - **Path 3 (Bot):** Longest looping route.
-  - Gold-rimmed hex pads between lanes cover **two paths at once**.
+- **Connected 3-Path Battlefield:** Units originate directly from **Your Core (Left)** and march along **North (P1)**, **Center (P2)**, or **South (P3)** toward the **AI Core (Right)**—while the AI's units march from its Core along the exact same three paths in the opposite direction.
+- **Round-Based Flow (Prep → Battle):**
+  - **Prep Phase (15s or Start Early):** Load up to 6 units into your **Round Hopper**, assigning each to **North**, **Center**, or **South** (or click the midline path pills directly).
+  - **Battle Phase (Hopper Locked!):** Both Hoppers lock for the round and deploy units out of each Core. You cannot add more units mid-round, **but you can actively build, upgrade, and sell towers during the round** to reinforce any weak lane!
+- **Rock-Paper-Scissors Head-On Clashes:** When opposing units meet on a path, they duel using RPS counter multipliers (**2.1×** counter damage vs **0.5×** resisted):
+  - **▲ Striker (`22⚡`)** beats **◆ Breaker**
+  - **◆ Breaker (`30⚡`)** beats **⬡ Bulwark** *(plus emits EMP pulses that slow nearby enemy towers)*
+  - **⬡ Bulwark (`36⚡`)** beats **▲ Striker**
 - **Shared Economy (`⚡ Energy`):**
-  - Spend Energy on both **defense towers** and **offensive hopper units**.
-  - Earn Energy from **kill bounties**, **passive base income**, **launching units**, and **upgrading towers** (Lv 2 & Lv 3 towers act as Energy generators and boost kill salvage by +25% to +60%).
-- **Launch Hopper (6-Slot Wave Queue):**
-  - Load units onto specific target lanes (`P1`, `P2`, `P3`) and launch manually (`Space`) or on the 12-second auto-release timer.
-  - Trigger **Hopper Synergies** by combining units in one wave:
-    - *Surge Rush* (4+ units): +16% wave speed
-    - *Vanguard* (Juggernaut leading Scouts/Troopers): +18% wave HP
-    - *3-Lane Split* (Units across all 3 paths): +10% speed & +10% HP
-    - *EMP Blitz* (Disruptor + 2 Scouts): +12% speed
+  - One common currency funds both defense towers and offensive Hopper units.
+  - Earn Energy from **kill bounties** (both tower kills and RPS clash wins), **round-clear bonuses**, **launching units**, and **upgrading towers** (Lv 2 & Lv 3 towers generate passive `+⚡/s` and boost kill salvage by `+25%` to `+60%`).
 - **3 Tower Types:**
-  - **Pulse Turret** (Square): Rapid single-target fire.
-  - **Mortar Cannon** (Octagon): Explosive splash AoE against surges.
-  - **Prism Spire** (Triangle): Long-range instant beam with slow + armor pierce.
-- **4 Attack Units:**
-  - **Scout** (Triangle): Cheap, fast swarm unit.
-  - **Trooper** (Circle): Balanced frontline pressure.
-  - **Disruptor** (Diamond): Emits EMP pulses that slow nearby defending towers.
-  - **Juggernaut** (Hexagon): Heavily armored tank that soaks fire for trailing units.
+  - **Pulse Turret (`40⚡`):** Rapid single-target fire.
+  - **Mortar Cannon (`65⚡`):** Explosive splash AoE.
+  - **Prism Spire (`75⚡`):** Long-range instant beam with slow + armor pierce.
+  - Gold-rimmed hex pads sit between paths and cover **two lanes at once**.
 
 ## Controls
 
 | Action | Control |
 |---|---|
 | Select Tower | `1` Pulse · `2` Mortar · `3` Prism |
-| Place / Select Tower | Click hex pad on your board |
+| Place / Select Tower (Prep or Battle!) | Click hex pad on your left half |
 | Upgrade Selected Tower | `U` or click Upgrade button |
-| Target Attack Path | `A` Path 1 · `S` Path 2 · `D` Path 3 (or click central conduit tubes) |
-| Load Hopper | `Q` Scout · `W` Trooper · `E` Disruptor · `R` Juggernaut |
-| Unload Slot | Click filled slot in Hopper (100% refund) |
-| Launch Hopper | `Space` or click **LAUNCH** |
+| Pick Hopper Path (Prep Phase) | `A` North · `S` Center · `D` South (or click midline pills) |
+| Load Hopper (Prep Phase) | `Q` Striker · `W` Breaker · `E` Bulwark |
+| Unload Slot (Prep Phase) | Click filled slot in Hopper (100% refund) |
+| Lock & Start Round | `Space` or click **START ROUND** |
+| Close Modal / Deselect | `Esc` |
 
 ## Run Locally
-
-Serve the directory with any static HTTP server (ES modules require HTTP rather than `file://`):
 
 ```bash
 python -m http.server 8080

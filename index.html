@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hopper TD — Two-Way Three-Path Tower Defense</title>
+  <title>Hopper TD — Round-Based Two-Way Tower Defense</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -15,16 +15,20 @@
           <span class="brand-dot"></span>
           <span class="brand-name">HOPPER TD</span>
         </div>
+        <div class="stat-pill round-pill" id="round-pill">
+          <span id="round-label" class="stat-val">R1</span>
+          <span id="phase-label" class="phase-tag prep">PREP 15s</span>
+        </div>
         <div class="stat-pill hp-pill">
           <span class="stat-label">CORE</span>
           <span id="player-hp" class="stat-val">20/20</span>
         </div>
         <div class="stat-pill energy-pill">
-          <span class="stat-label">⚡ ENERGY</span>
+          <span class="stat-label">⚡</span>
           <span id="player-energy" class="stat-val">120</span>
-          <span id="player-income" class="stat-sub" title="Base + Tower Generators + Send Bonus">+4.5/s</span>
+          <span id="player-income" class="stat-sub" title="Base + Tower Generators + Send Bonus">+3.5/s</span>
         </div>
-        <div class="eco-detail" id="player-eco-detail">Towers +0.0/s · Sends +0.0/s</div>
+        <div class="eco-detail" id="player-eco-detail">T +0.0 · S +0.0</div>
       </div>
 
       <div class="hud-controls">
@@ -44,7 +48,7 @@
         <div class="stat-pill ai-energy-pill">
           <span class="stat-label">AI ⚡</span>
           <span id="ai-energy" class="stat-val">120</span>
-          <span id="ai-income" class="stat-sub">+4.5/s</span>
+          <span id="ai-hopper-count" class="stat-sub">Q: 0/6</span>
         </div>
         <div class="stat-pill ai-hp-pill">
           <span class="stat-label">AI CORE</span>
@@ -72,13 +76,15 @@
       <div id="help-overlay" class="overlay hidden">
         <div class="modal-card help-card">
           <div class="modal-badge">HOW TO PLAY</div>
-          <h2>Two-Way Hopper Tower Defense</h2>
+          <h2>Round-Based Two-Way Hopper TD</h2>
           <ul class="help-list">
-            <li><strong>Shared Resource (⚡ Energy):</strong> Spend Energy to build/upgrade defense towers OR load attack units into your Hopper.</li>
-            <li><strong>Earn More Energy:</strong> Destroy enemy units for bounties, <strong>upgrade towers</strong> to turn them into Energy generators (+⚡/s &amp; salvage bonus), and launch units to scale passive income.</li>
-            <li><strong>3 Mirrored Paths:</strong> Path 1 (Top) is balanced, Path 2 (Mid) is shortest/fastest, Path 3 (Bot) is longest. Gold-rimmed hex pads cover <em>two</em> lanes at once!</li>
-            <li><strong>Hopper Combos:</strong> Load up to 6 units (mixing paths if you want) and press <strong>Space</strong> to launch early—or wait for the 12s auto-launch. Load 4+ units for <em>Surge Rush</em>, a Juggernaut up front for <em>Vanguard</em>, all 3 paths for <em>3-Lane Split</em>, or Disruptor + 2 Scouts for <em>EMP Blitz</em>!</li>
-            <li><strong>Shortcuts:</strong> <code>1-3</code> Towers · <code>A/S/D</code> Target Path · <code>Q/W/E/R</code> Load Hopper · <code>Space</code> Launch · <code>U</code> Upgrade Selected Tower</li>
+            <li><strong>Units March From Your Core:</strong> Units deploy directly from your Core (Left) along <strong>North (P1)</strong>, <strong>Center (P2)</strong>, or <strong>South (P3)</strong> toward the AI Core (Right)—while AI units march back along the exact same paths!</li>
+            <li><strong>Prep Phase → Battle Phase:</strong> During Prep, load up to 6 units into your Hopper and choose each unit's path, then hit <strong>Start Round</strong> (<code>Space</code>). Once the round starts, <strong>Hoppers lock</strong>—no adding units mid-round!</li>
+            <li><strong>Live Mid-Round Defense:</strong> Spot a weak path during the battle? You can actively place, upgrade, and sell towers <em>during the round</em> to hold the line.</li>
+            <li><strong>Rock-Paper-Scissors Clashes:</strong> When opposing units collide on a path, counters deal <strong>2.1× damage</strong>:
+              <code>▲ Striker &gt; ◆ Breaker &gt; ⬡ Bulwark &gt; ▲ Striker</code> (and Breakers also EMP nearby enemy towers!).</li>
+            <li><strong>Shared ⚡ Energy Economy:</strong> Earn Energy from kills, round-clear bonuses, launching units, and <strong>upgrading towers</strong> (Lv 2/3 towers generate passive ⚡/s and bonus kill salvage).</li>
+            <li><strong>Shortcuts:</strong> <code>1–3</code> Towers · <code>A/S/D</code> North/Center/South · <code>Q/W/E</code> Load Hopper · <code>Space</code> Start Round · <code>U</code> Upgrade Tower · <code>Esc</code> Close</li>
           </ul>
           <button id="btn-close-help" class="primary-btn">Got It</button>
         </div>
@@ -87,45 +93,48 @@
 
     <!-- BOTTOM COMMAND DECK -->
     <section class="command-deck">
-      <!-- LEFT: DEFENSE TOWERS & INSPECTOR -->
+      <!-- LEFT: DEFENSE TOWERS & INSPECTOR (ALWAYS ACTIVE!) -->
       <div class="deck-panel defense-panel">
         <div class="panel-header">
-          <span class="panel-title">DEFENSE TOWERS</span>
-          <span class="panel-hint">Click a hex pad on your board to place · Click tower to upgrade (+⚡/s)</span>
+          <span class="panel-title">DEFENSE TOWERS <span class="live-badge">ACTIVE ANYTIME</span></span>
+          <span class="panel-hint">Click hex pads on your left half · Click tower to upgrade (+⚡/s)</span>
         </div>
 
         <div class="tower-row" id="tower-buttons"></div>
 
         <div class="inspector-bar" id="tower-inspector">
-          <span class="inspector-empty">Select a built tower on your board to upgrade its combat power &amp; ⚡ Energy generator.</span>
+          <span class="inspector-empty">Select a built tower on your side to upgrade its combat power &amp; ⚡ Energy generator.</span>
         </div>
       </div>
 
-      <!-- RIGHT: LAUNCH HOPPER -->
-      <div class="deck-panel hopper-panel">
+      <!-- RIGHT: ROUND HOPPER (OPEN IN PREP, LOCKED IN BATTLE!) -->
+      <div class="deck-panel hopper-panel" id="hopper-panel">
         <div class="panel-header">
-          <span class="panel-title">LAUNCH HOPPER</span>
+          <span class="panel-title">
+            ROUND HOPPER
+            <span id="hopper-lock-badge" class="lock-badge open">OPEN (PREP)</span>
+          </span>
           <div class="lane-picker" id="lane-picker">
-            <span class="lane-label">TARGET:</span>
-            <button class="lane-btn" data-lane="0"><kbd>A</kbd> P1 Top</button>
-            <button class="lane-btn active" data-lane="1"><kbd>S</kbd> P2 Mid</button>
-            <button class="lane-btn" data-lane="2"><kbd>D</kbd> P3 Bot</button>
+            <span class="lane-label">PATH:</span>
+            <button class="lane-btn" data-lane="0"><kbd>A</kbd> North</button>
+            <button class="lane-btn active" data-lane="1"><kbd>S</kbd> Center</button>
+            <button class="lane-btn" data-lane="2"><kbd>D</kbd> South</button>
           </div>
         </div>
 
         <div class="hopper-bay">
           <div class="hopper-slots" id="hopper-slots"></div>
           <div class="hopper-launch-wrap">
-            <button id="btn-launch" class="launch-btn" disabled>
-              <span class="launch-label">LAUNCH</span>
-              <span class="launch-meta"><kbd>Space</kbd> · <span id="hopper-timer">12.0s</span></span>
+            <button id="btn-start-round" class="launch-btn">
+              <span id="start-round-label" class="launch-label">START ROUND</span>
+              <span class="launch-meta"><kbd>Space</kbd> · <span id="prep-timer">15.0s</span></span>
             </button>
-            <div class="timer-track"><div id="hopper-timer-fill" class="timer-fill"></div></div>
+            <div class="timer-track"><div id="prep-timer-fill" class="timer-fill"></div></div>
           </div>
         </div>
 
         <div class="synergy-row" id="synergy-row">
-          <span class="synergy-idle">Tip: Stack 4+ units, lead with Juggernaut, or split across all 3 paths for Hopper Synergies!</span>
+          <span class="rps-legend">RPS Clash: <strong style="color:#38bdf8">▲ Striker</strong> &gt; <strong style="color:#e879f9">◆ Breaker</strong> &gt; <strong style="color:#fb923c">⬡ Bulwark</strong> &gt; <strong style="color:#38bdf8">▲</strong></span>
         </div>
 
         <div class="unit-row" id="unit-buttons"></div>

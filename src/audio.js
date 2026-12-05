@@ -71,6 +71,30 @@ class SoundEngine {
     this.playTone({ freq: 520, endFreq: 860, duration: 0.06, type: 'sine', gain: 0.03 });
   }
 
+  clashHit(isCounter) {
+    this.playTone({
+      freq: isCounter ? 660 : 280,
+      endFreq: isCounter ? 980 : 180,
+      duration: isCounter ? 0.08 : 0.05,
+      type: isCounter ? 'triangle' : 'square',
+      gain: isCounter ? 0.045 : 0.025,
+    });
+  }
+
+  roundStart() {
+    this.playTone({ freq: 320, endFreq: 540, duration: 0.14, type: 'triangle', gain: 0.08 });
+    setTimeout(() => {
+      this.playTone({ freq: 540, endFreq: 760, duration: 0.16, type: 'sine', gain: 0.07 });
+    }, 80);
+  }
+
+  roundClear() {
+    this.playTone({ freq: 523, duration: 0.12, type: 'sine', gain: 0.06 });
+    setTimeout(() => {
+      this.playTone({ freq: 659, duration: 0.15, type: 'sine', gain: 0.06 });
+    }, 90);
+  }
+
   coreHit(isPlayer) {
     this.playTone({
       freq: isPlayer ? 150 : 320,

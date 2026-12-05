@@ -1,106 +1,97 @@
 import {
-  BOARD_W,
-  BRIDGE_W,
-  CORE_LOCAL,
+  CANVAS_W,
+  CONNECTED_PATHS,
+  CORES,
   DIFFICULTIES,
   GAME_CONFIG,
-  PADS_LOCAL,
-  PATHS_LOCAL,
+  MID_X,
+  PLAYER_PADS,
   TOWERS,
   UNITS,
   evaluateHopperSynergies,
+  getRpsMultiplier,
 } from './config.js';
 import { sfx } from './audio.js';
 
 let nextId = 1;
 const uid = () => nextId++;
 
-export function localToWorld(side, x, y) {
-  if (side === 'player') {
-    return { x, y };
-  }
-  return {
-    x: BOARD_W + BRIDGE_W + (BOARD_W - x),
-    y,
-  };
-}
-
-export function worldToLocal(side, wx, wy) {
-  if (side === 'player') {
-    return { x: wx, y: wy };
-  }
-  return {
-    x: BOARD_W - (wx - (BOARD_W + BRIDGE_W)),
-    y: wy,
-  };
-}
-
-function buildWorldPaths(side) {
-  return PATHS_LOCAL.map((path) => {
-    const pts = path.points.map((p) => localToWorld(side, p.x, p.y));
+function buildConnectedPaths() {
+  return CONNECTED_PATHS.map((path) => {
+    const pts = path.points;
     const segments = [];
     let totalLen = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const dx = pts[i + 1].x - pts[i].x;
       const dy = pts[i + 1].y - pts[i].y;
       const len = Math.hypot(dx, dy);
-      segments.push({ ax: pts[i].x, ay: pts[i].y, bx: pts[i + 1].x, by: pts[i + 1].y, len, startDist: totalLen });
+      segments.push({
+        ax: pts[i].x,
+        ay: pts[i].y,
+        bx: pts[i + 1].x,
+        by: pts[i + 1].y,
+        len,
+        startDist: totalLen,
+      });
       totalLen += len;
     }
-    return { ...path, worldPoints: pts, segments, totalLen };
+    return { ...path, segments, totalLen };
   });
 }
 
-function samplePath(pathObj, dist) {
+function samplePath(pathObj, dist, reverse = false) {
   const clamped = Math.max(0, Math.min(dist, pathObj.totalLen));
   for (let i = 0; i < pathObj.segments.length; i++) {
     const seg = pathObj.segments[i];
     if (clamped <= seg.startDist + seg.len || i === pathObj.segments.length - 1) {
       const t = seg.len > 0 ? (clamped - seg.startDist) / seg.len : 0;
+      const forwardAngle = Math.atan2(seg.by - seg.ay, seg.bx - seg.ax);
       return {
         x: seg.ax + (seg.bx - seg.ax) * t,
         y: seg.ay + (seg.by - seg.ay) * t,
-        angle: Math.atan2(seg.by - seg.ay, seg.bx - seg.ax),
+        angle: reverse ? forwardAngle + Math.PI : forwardAngle,
       };
     }
   }
-  const last = pathObj.worldPoints[pathObj.worldPoints.length - 1];
-  return { x: last.x, y: last.y, angle: 0 };
+  const last = pathObj.points[pathObj.points.length - 1];
+  return { x: last.x, y: last.y, angle: reverse ? Math.PI : 0 };
+}
+
+function createPadsForSide(side) {
+  return PLAYER_PADS.map((p) => ({
+    id: `${side}_${p.id}`,
+    wx: side === 'player' ? p.x : CANVAS_W - p.x,
+    wy: p.y,
+    lanes: [...p.lanes],
+    towerId: null,
+  }));
 }
 
 function createSideState(side) {
-  const paths = buildWorldPaths(side);
-  const pads = PADS_LOCAL.map((p) => {
-    const pos = localToWorld(side, p.x, p.y);
-    return { ...p, wx: pos.x, wy: pos.y, towerId: null };
-  });
-  const corePos = localToWorld(side, CORE_LOCAL.x, CORE_LOCAL.y);
-
   return {
     side,
     hp: GAME_CONFIG.startingHP,
     maxHp: GAME_CONFIG.startingHP,
     energy: GAME_CONFIG.startingEnergy,
-    sendIncomeBonus: 0, // accumulated passive income bonus from sending units
+    sendIncomeBonus: 0,
     totalEarned: GAME_CONFIG.startingEnergy,
     kills: 0,
+    clashWins: 0,
     sentCount: 0,
-    core: { x: corePos.x, y: corePos.y, radius: CORE_LOCAL.radius, hitFlash: 0 },
-    paths,
-    pads,
+    core: { ...CORES[side], hitFlash: 0 },
+    pads: createPadsForSide(side),
     towers: [],
-    units: [], // enemy units marching ON this board toward this side's core
-    hopper: [], // units queued by THIS side to launch at opponent
-    hopperTimer: GAME_CONFIG.hopperAutoReleaseSec,
-    launchingQueue: [], // units currently streaming out into opponent's board
-    launchCooldown: 0,
-    genPopTimer: 0,
+    hopper: [], // slots planned for current round (locked during battle!)
+    deployQueue: [], // active units still waiting to step out of Core this round
+    deployCooldown: 0,
+    lastRoundUnitCounts: { striker: 0, breaker: 0, bulwark: 0 },
   };
 }
 
 export class GameEngine {
   constructor(difficultyId = 'normal') {
     this.difficultyId = difficultyId;
+    this.paths = buildConnectedPaths();
     this.reset(difficultyId);
   }
 
@@ -110,34 +101,49 @@ export class GameEngine {
     this.time = 0;
     this.speed = 1;
     this.paused = false;
-    this.winner = null; // 'player' | 'ai' | null
+    this.winner = null;
+
+    // Round state machine: 'prep' -> 'battle' -> 'intermission' -> 'prep'
+    this.round = 1;
+    this.phase = 'prep';
+    this.phaseTimer = GAME_CONFIG.prepDurationSec;
+    this.bannerText = 'ROUND 1 — LOAD YOUR HOPPER';
+    this.bannerTimer = 2.2;
 
     this.sides = {
       player: createSideState('player'),
       ai: createSideState('ai'),
     };
 
+    // Shared active units array on the connected 3-path battlefield
+    this.units = [];
     this.projectiles = [];
     this.beams = [];
     this.explosions = [];
     this.particles = [];
     this.floatTexts = [];
-    this.bridgeBolts = []; // visual capsules flying across central bridge when hoppers launch
+    this.clashFlashes = [];
 
     // Player UI interaction state
-    this.selectedBuildTower = 'pulse'; // 'pulse' | 'mortar' | 'prism' | null
+    this.selectedBuildTower = 'pulse';
     this.selectedTowerId = null;
-    this.selectedTargetLane = 1; // 0 (Top), 1 (Mid), 2 (Bot)
+    this.selectedTargetLane = 1; // 0 = North, 1 = Center, 2 = South
     this.hoverPadId = null;
 
-    // AI brain timer
-    this.aiTimer = 1.6;
-    this.aiWaveCount = 0;
+    this.aiTimer = 0.8;
+    this.aiPreparedRound = 0;
     this.screenShake = 0;
+
+    // Have AI pre-load its Round 1 Hopper during Prep
+    this.aiPrepareRoundHopper();
   }
 
   getOpponent(side) {
     return side === 'player' ? 'ai' : 'player';
+  }
+
+  isHopperLocked() {
+    return this.phase !== 'prep';
   }
 
   getTowerStats(tower) {
@@ -174,6 +180,7 @@ export class GameEngine {
   }
 
   canPlaceTower(side, padId, towerType) {
+    if (this.winner) return false;
     const s = this.sides[side];
     const pad = s.pads.find((p) => p.id === padId);
     const def = TOWERS[towerType];
@@ -182,7 +189,6 @@ export class GameEngine {
   }
 
   placeTower(side, padId, towerType) {
-    if (this.winner) return false;
     if (!this.canPlaceTower(side, padId, towerType)) return false;
     const s = this.sides[side];
     const pad = s.pads.find((p) => p.id === padId);
@@ -259,8 +265,9 @@ export class GameEngine {
     return true;
   }
 
+  // Hopper can ONLY be modified during Prep Phase!
   loadHopper(side, unitId, lane) {
-    if (this.winner) return false;
+    if (this.winner || this.phase !== 'prep') return false;
     const s = this.sides[side];
     const def = UNITS[unitId];
     if (!def) return false;
@@ -273,80 +280,106 @@ export class GameEngine {
       unitId,
       lane: Math.max(0, Math.min(2, lane)),
       cost: def.cost,
+      deployed: false,
     });
     if (side === 'player') sfx.loadHopper();
     return true;
   }
 
   removeHopperSlot(side, slotIndex) {
-    if (this.winner) return false;
+    if (this.winner || this.phase !== 'prep') return false;
     const s = this.sides[side];
     if (slotIndex < 0 || slotIndex >= s.hopper.length) return false;
     const [removed] = s.hopper.splice(slotIndex, 1);
-    s.energy += removed.cost; // Full refund before launch
+    s.energy += removed.cost;
     return true;
   }
 
-  launchHopper(side) {
-    if (this.winner) return false;
-    const s = this.sides[side];
-    if (s.hopper.length === 0) return false;
+  // Lock both hoppers and start the Battle Phase for this round!
+  startBattleRound() {
+    if (this.winner || this.phase !== 'prep') return false;
 
-    const synergies = evaluateHopperSynergies(s.hopper);
-    let speedMult = 1.0;
-    let hpMult = 1.0;
-    for (const syn of synergies) {
-      speedMult *= syn.speedMult;
-      hpMult *= syn.hpMult;
+    // Make sure AI has prepared its hopper for this round
+    if (this.aiPreparedRound !== this.round) {
+      this.aiPrepareRoundHopper();
     }
 
-    for (const item of s.hopper) {
-      const def = UNITS[item.unitId];
-      s.sendIncomeBonus += def.incomeBonus;
-      s.sentCount += 1;
-      s.launchingQueue.push({
-        unitId: item.unitId,
-        lane: item.lane,
-        speedMult,
-        hpMult,
-        hasSynergy: synergies.length > 0,
+    this.phase = 'battle';
+    this.phaseTimer = 0;
+    this.bannerText = `ROUND ${this.round} — BATTLE!`;
+    this.bannerTimer = 1.8;
+
+    for (const side of ['player', 'ai']) {
+      const s = this.sides[side];
+      const synergies = evaluateHopperSynergies(s.hopper);
+      let speedMult = 1.0;
+      let hpMult = 1.0;
+      let clashMult = 1.0;
+      for (const syn of synergies) {
+        speedMult *= syn.speedMult;
+        hpMult *= syn.hpMult;
+        clashMult *= syn.clashMult;
+      }
+
+      s.lastRoundUnitCounts = { striker: 0, breaker: 0, bulwark: 0 };
+      s.deployQueue = s.hopper.map((slot) => {
+        const def = UNITS[slot.unitId];
+        s.sendIncomeBonus += def.incomeBonus;
+        s.sentCount += 1;
+        s.lastRoundUnitCounts[slot.unitId] += 1;
+        return {
+          slotId: slot.id,
+          unitId: slot.unitId,
+          lane: slot.lane,
+          speedMult,
+          hpMult,
+          clashMult,
+          hasSynergy: synergies.length > 0,
+        };
       });
+      s.deployCooldown = 0.15;
+
+      if (synergies.length > 0) {
+        const label = synergies.map((b) => b.name).join(' + ');
+        this.addFloatText(
+          s.core.x + (side === 'player' ? 56 : -56),
+          s.core.y - 34,
+          label,
+          side === 'player' ? '#38bdf8' : '#fb7185',
+          1.5
+        );
+      }
     }
 
-    const waveSynergyText = synergies.length > 0 ? synergies.map((b) => b.name).join(' + ') : null;
-    if (waveSynergyText) {
-      const midY = 230;
-      const fx = side === 'player' ? BOARD_W + 18 : BOARD_W + BRIDGE_W - 18;
-      this.addFloatText(fx, midY - 24, waveSynergyText, side === 'player' ? '#38bdf8' : '#fb7185', 1.5);
-    }
-
-    s.hopper = [];
-    s.hopperTimer = GAME_CONFIG.hopperAutoReleaseSec;
-    if (side === 'player') sfx.launchHopper();
+    sfx.roundStart();
     return true;
   }
 
-  spawnUnitOnOpponent(attackerSide, launchItem) {
-    const defenderSide = this.getOpponent(attackerSide);
-    const defender = this.sides[defenderSide];
-    const def = UNITS[launchItem.unitId];
-    const pathObj = defender.paths[launchItem.lane];
-    const startPos = samplePath(pathObj, 0);
+  spawnUnitFromCore(ownerSide, item) {
+    const s = this.sides[ownerSide];
+    const slot = s.hopper.find((h) => h.id === item.slotId);
+    if (slot) slot.deployed = true;
 
-    const maxHp = Math.round(def.hp * launchItem.hpMult);
+    const def = UNITS[item.unitId];
+    const pathObj = this.paths[item.lane];
+    const isPlayer = ownerSide === 'player';
+    const startDist = isPlayer ? 22 : pathObj.totalLen - 22;
+    const sample = samplePath(pathObj, startDist, !isPlayer);
+
+    const maxHp = Math.round(def.hp * item.hpMult);
     const unit = {
       id: uid(),
-      owner: attackerSide,
-      targetSide: defenderSide,
+      owner: ownerSide,
       type: def.id,
-      lane: launchItem.lane,
-      dist: 0,
-      x: startPos.x,
-      y: startPos.y,
-      angle: startPos.angle,
+      lane: item.lane,
+      dist: startDist,
+      x: sample.x,
+      y: sample.y,
+      angle: sample.angle,
       hp: maxHp,
       maxHp,
-      speed: def.speed * launchItem.speedMult,
+      speed: def.speed * item.speedMult,
+      clashDmg: Math.round(def.clashDmg * item.clashMult),
       armor: def.armor,
       bounty: def.bounty,
       coreDamage: def.coreDamage,
@@ -354,22 +387,47 @@ export class GameEngine {
       slowTimer: 0,
       slowFactor: 1,
       hitFlash: 0,
-      empCooldown: def.empInterval ? 1.4 : 0,
-      hasSynergy: launchItem.hasSynergy,
+      empCooldown: def.empInterval ? 1.5 : 0,
+      hasSynergy: item.hasSynergy,
+      clashing: false,
+      clashCooldown: 0.15,
+      counterShown: false,
     };
-    defender.units.push(unit);
 
-    // Visual launch bolt crossing the central bridge
-    const fromX = attackerSide === 'player' ? BOARD_W - 8 : BOARD_W + BRIDGE_W + 8;
-    const toX = startPos.x;
-    this.bridgeBolts.push({
-      fromX,
-      toX,
-      y: startPos.y,
-      t: 0,
-      duration: 0.24,
-      color: attackerSide === 'player' ? '#38bdf8' : '#fb7185',
-    });
+    this.units.push(unit);
+    this.spawnParticles(s.core.x, s.core.y, def.color, 7, 65);
+  }
+
+  finishBattleRound() {
+    this.phase = 'intermission';
+    this.phaseTimer = 2.0;
+
+    // Clear locked hoppers & award round-clear Energy bonus
+    for (const side of ['player', 'ai']) {
+      const s = this.sides[side];
+      s.hopper = [];
+      s.deployQueue = [];
+      const towerEcoBonus = Math.round(this.getIncomeBreakdown(side).towerGen * 2.5);
+      const bonus = GAME_CONFIG.roundClearBonus + towerEcoBonus;
+      s.energy += bonus;
+      s.totalEarned += bonus;
+      if (side === 'player') {
+        this.addFloatText(s.core.x + 44, s.core.y - 24, `+${bonus}⚡ ROUND BONUS`, '#fde047', 1.6);
+      }
+    }
+
+    this.bannerText = `ROUND ${this.round} COMPLETE!`;
+    this.bannerTimer = 1.9;
+    sfx.roundClear();
+  }
+
+  beginNextPrepPhase() {
+    this.round += 1;
+    this.phase = 'prep';
+    this.phaseTimer = GAME_CONFIG.prepDurationSec;
+    this.bannerText = `ROUND ${this.round} — LOAD YOUR HOPPER`;
+    this.bannerTimer = 2.0;
+    this.aiPrepareRoundHopper();
   }
 
   step(dtRaw) {
@@ -377,16 +435,41 @@ export class GameEngine {
     const dt = Math.min(dtRaw, 0.05) * this.speed;
     this.time += dt;
     this.screenShake = Math.max(0, this.screenShake - dt * 16);
+    this.bannerTimer = Math.max(0, this.bannerTimer - dt);
 
-    // 1. Income & Hopper Timers for both sides
+    // Visual effects always decay smoothly across all phases
+    this.updateEffects(dt);
+
+    // Phase state machine
+    if (this.phase === 'prep') {
+      this.phaseTimer -= dt;
+      // AI may also upgrade/build a starting tower during prep
+      this.updateAIPrepDefense(dt);
+      if (this.phaseTimer <= 0) {
+        this.startBattleRound();
+      }
+      return;
+    }
+
+    if (this.phase === 'intermission') {
+      this.phaseTimer -= dt;
+      if (this.phaseTimer <= 0) {
+        this.beginNextPrepPhase();
+      }
+      return;
+    }
+
+    // === BATTLE PHASE ===
+
+    // 1. Income, Tower Generator Ticks, and Deploying Locked Hoppers from Cores
     for (const side of ['player', 'ai']) {
       const s = this.sides[side];
       const inc = this.getIncomeBreakdown(side);
       const earned = inc.total * dt;
       s.energy += earned;
       s.totalEarned += earned;
+      s.core.hitFlash = Math.max(0, s.core.hitFlash - dt * 3);
 
-      // Tower generator floating feedback (periodic visual pulse)
       for (const tower of s.towers) {
         const stats = this.getTowerStats(tower);
         tower.genAccum += stats.genPerSec * dt;
@@ -394,7 +477,7 @@ export class GameEngine {
         tower.recoil = Math.max(0, tower.recoil - dt * 6);
         tower.empTimer = Math.max(0, tower.empTimer - dt);
 
-        if (tower.level >= 2 && tower.genAccum >= (tower.level === 3 ? 12 : 8)) {
+        if (tower.level >= 2 && tower.genAccum >= (tower.level === 3 ? 11 : 8)) {
           const popVal = Math.floor(tower.genAccum);
           tower.genAccum -= popVal;
           tower.genPulse = 1;
@@ -404,48 +487,42 @@ export class GameEngine {
         }
       }
 
-      // Hopper auto-release countdown
-      s.hopperTimer -= dt;
-      if (s.hopperTimer <= 0) {
-        if (s.hopper.length > 0) {
-          this.launchHopper(side);
-        } else {
-          s.hopperTimer = GAME_CONFIG.hopperAutoReleaseSec;
+      if (s.deployQueue.length > 0) {
+        s.deployCooldown -= dt;
+        if (s.deployCooldown <= 0) {
+          const nextItem = s.deployQueue.shift();
+          this.spawnUnitFromCore(side, nextItem);
+          s.deployCooldown = GAME_CONFIG.hopperSpawnIntervalSec;
         }
       }
-
-      // Stream queued launching units onto opponent's lanes
-      if (s.launchingQueue.length > 0) {
-        s.launchCooldown -= dt;
-        if (s.launchCooldown <= 0) {
-          const nextItem = s.launchingQueue.shift();
-          this.spawnUnitOnOpponent(side, nextItem);
-          s.launchCooldown = GAME_CONFIG.hopperSpawnIntervalSec;
-        }
-      }
-
-      s.core.hitFlash = Math.max(0, s.core.hitFlash - dt * 3);
     }
 
-    // 2. AI Brain
-    this.updateAI(dt);
+    // 2. Reactive AI mid-round tower defense!
+    this.updateAIBattleDefense(dt);
 
-    // 3. Move units & Disruptor EMP pulses
-    for (const side of ['player', 'ai']) {
-      const board = this.sides[side];
-      for (let i = board.units.length - 1; i >= 0; i--) {
-        const u = board.units[i];
-        u.hitFlash = Math.max(0, u.hitFlash - dt * 6);
-        if (u.slowTimer > 0) {
-          u.slowTimer -= dt;
-          if (u.slowTimer <= 0) u.slowFactor = 1;
-        }
+    // 3. Detect & Resolve Head-On RPS Unit Clashes on each lane
+    this.updateUnitClashes(dt);
 
-        // Disruptor EMP pulse slows nearby defending towers
-        const def = UNITS[u.type];
-        if (def.empRadius) {
-          u.empCooldown -= dt;
-          if (u.empCooldown <= 0) {
+    // 4. Advance non-clashing units, EMP pulses, and Core strikes
+    for (let i = this.units.length - 1; i >= 0; i--) {
+      const u = this.units[i];
+      if (u.hp <= 0) continue;
+
+      u.hitFlash = Math.max(0, u.hitFlash - dt * 6);
+      if (u.slowTimer > 0) {
+        u.slowTimer -= dt;
+        if (u.slowTimer <= 0) u.slowFactor = 1;
+      }
+
+      // Breaker EMP pulse slows nearby ENEMY towers
+      const def = UNITS[u.type];
+      if (def.empRadius) {
+        u.empCooldown -= dt;
+        if (u.empCooldown <= 0) {
+          const enemySide = this.getOpponent(u.owner);
+          const enemyTowers = this.sides[enemySide].towers;
+          const nearby = enemyTowers.filter((t) => Math.hypot(t.x - u.x, t.y - u.y) <= def.empRadius);
+          if (nearby.length > 0) {
             u.empCooldown = def.empInterval;
             this.explosions.push({
               x: u.x,
@@ -453,61 +530,70 @@ export class GameEngine {
               radius: 10,
               maxRadius: def.empRadius,
               color: '#e879f9',
-              alpha: 0.75,
+              alpha: 0.72,
             });
-            for (const t of board.towers) {
-              if (Math.hypot(t.x - u.x, t.y - u.y) <= def.empRadius) {
-                t.empTimer = Math.max(t.empTimer, def.empDuration);
-              }
+            for (const t of nearby) {
+              t.empTimer = Math.max(t.empTimer, def.empDuration);
             }
           }
         }
+      }
 
-        const pathObj = board.paths[u.lane];
-        u.dist += u.speed * u.slowFactor * dt;
-        const sample = samplePath(pathObj, u.dist);
+      // Move forward unless locked in an active RPS clash!
+      const pathObj = this.paths[u.lane];
+      const isPlayer = u.owner === 'player';
+      if (!u.clashing) {
+        const moveStep = u.speed * u.slowFactor * dt;
+        u.dist += isPlayer ? moveStep : -moveStep;
+        const sample = samplePath(pathObj, u.dist, !isPlayer);
         u.x = sample.x;
         u.y = sample.y;
         u.angle = sample.angle;
+      }
 
-        // Reached Core?
-        if (u.dist >= pathObj.totalLen - 16) {
-          board.hp = Math.max(0, board.hp - u.coreDamage);
-          board.core.hitFlash = 1;
-          this.screenShake = side === 'player' ? 7 : 4;
-          this.spawnParticles(board.core.x, board.core.y, '#f43f5e', 18, 130);
-          this.addFloatText(board.core.x, board.core.y - 26, `-${u.coreDamage} HP`, '#fb7185', 1.2);
-          sfx.coreHit(side === 'player');
-          board.units.splice(i, 1);
+      // Check if unit reached opponent's Core!
+      const hitEnemyCore = isPlayer ? u.dist >= pathObj.totalLen - 24 : u.dist <= 24;
+      if (hitEnemyCore) {
+        const defenderSide = this.getOpponent(u.owner);
+        const defender = this.sides[defenderSide];
+        defender.hp = Math.max(0, defender.hp - u.coreDamage);
+        defender.core.hitFlash = 1;
+        this.screenShake = defenderSide === 'player' ? 8 : 5;
+        this.spawnParticles(defender.core.x, defender.core.y, '#f43f5e', 18, 130);
+        this.addFloatText(defender.core.x, defender.core.y - 26, `-${u.coreDamage} HP`, '#fb7185', 1.2);
+        sfx.coreHit(defenderSide === 'player');
+        this.units.splice(i, 1);
 
-          if (board.hp <= 0 && !this.winner) {
-            this.winner = this.getOpponent(side);
-            sfx.gameOver(this.winner === 'player');
-          }
+        if (defender.hp <= 0 && !this.winner) {
+          this.winner = u.owner;
+          sfx.gameOver(this.winner === 'player');
         }
       }
     }
 
-    // 4. Tower Targeting & Firing
+    // Cleanup any units killed during clashes
+    this.units = this.units.filter((u) => u.hp > 0);
+
+    // 5. Tower Targeting & Firing (each side's towers shoot enemy units in range)
     for (const side of ['player', 'ai']) {
-      const board = this.sides[side];
-      for (const tower of board.towers) {
+      const s = this.sides[side];
+      for (const tower of s.towers) {
         const stats = this.getTowerStats(tower);
         const empMult = tower.empTimer > 0 ? 0.65 : 1.0;
         tower.cooldown -= dt * empMult;
-
         if (tower.cooldown > 0) continue;
 
-        // Target furthest unit along its path within range
         let bestTarget = null;
-        let bestProgress = -1;
-        for (const u of board.units) {
+        let bestThreat = -1;
+        for (const u of this.units) {
+          if (u.owner === side || u.hp <= 0) continue;
           const d = Math.hypot(u.x - tower.x, u.y - tower.y);
           if (d <= stats.range) {
-            const pathLen = board.paths[u.lane].totalLen;
-            const progress = u.dist / pathLen;
-            if (progress > bestProgress) {
-              bestProgress = progress;
+            const pathLen = this.paths[u.lane].totalLen;
+            // Closer to THIS side's Core = higher threat!
+            const threat = side === 'player' ? 1 - u.dist / pathLen : u.dist / pathLen;
+            if (threat > bestThreat) {
+              bestThreat = threat;
               bestTarget = u;
             }
           }
@@ -520,8 +606,7 @@ export class GameEngine {
         tower.recoil = 1;
 
         if (tower.type === 'prism') {
-          // Instant beam with slow + armor pierce
-          this.applyDamage(board, tower, bestTarget, stats.damage, stats.def.armorPierce);
+          this.damageUnit(bestTarget, stats.damage, stats.def.armorPierce, side, tower);
           if (bestTarget.hp > 0) {
             bestTarget.slowFactor = Math.min(bestTarget.slowFactor, 1 - stats.def.slow);
             bestTarget.slowTimer = Math.max(bestTarget.slowTimer, stats.def.slowDuration);
@@ -536,7 +621,6 @@ export class GameEngine {
           });
           if (side === 'player') sfx.shootPrism();
         } else {
-          // Projectile (pulse or mortar)
           this.projectiles.push({
             id: uid(),
             side,
@@ -561,11 +645,10 @@ export class GameEngine {
       }
     }
 
-    // 5. Update Projectiles
+    // 6. Update Projectiles
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
-      const board = this.sides[p.side];
-      const target = board.units.find((u) => u.id === p.targetId);
+      const target = this.units.find((u) => u.id === p.targetId && u.hp > 0);
       if (target) {
         p.tx = target.x;
         p.ty = target.y;
@@ -577,7 +660,7 @@ export class GameEngine {
       const stepDist = p.speed * dt;
 
       if (dist <= stepDist + 6) {
-        const tower = board.towers.find((t) => t.id === p.towerId);
+        const tower = this.sides[p.side].towers.find((t) => t.id === p.towerId);
         if (p.splash > 0) {
           this.explosions.push({
             x: p.tx,
@@ -588,14 +671,14 @@ export class GameEngine {
             alpha: 0.9,
           });
           this.spawnParticles(p.tx, p.ty, p.color, 10, 95);
-          for (let j = board.units.length - 1; j >= 0; j--) {
-            const u = board.units[j];
+          for (const u of this.units) {
+            if (u.owner === p.side || u.hp <= 0) continue;
             if (Math.hypot(u.x - p.tx, u.y - p.ty) <= p.splash + u.radius) {
-              this.applyDamage(board, tower, u, p.damage, p.armorPierce);
+              this.damageUnit(u, p.damage, p.armorPierce, p.side, tower);
             }
           }
         } else if (target) {
-          this.applyDamage(board, tower, target, p.damage, p.armorPierce);
+          this.damageUnit(target, p.damage, p.armorPierce, p.side, tower);
           this.spawnParticles(p.tx, p.ty, p.color, 4, 50);
         }
         this.projectiles.splice(i, 1);
@@ -605,19 +688,144 @@ export class GameEngine {
       }
     }
 
-    // 6. Visual Effects Cleanup
+    this.units = this.units.filter((u) => u.hp > 0);
+
+    // 7. Check Round Completion (both deploy queues empty + battlefield clear)
+    const roundDone =
+      !this.winner &&
+      this.sides.player.deployQueue.length === 0 &&
+      this.sides.ai.deployQueue.length === 0 &&
+      this.units.length === 0;
+
+    if (roundDone) {
+      this.finishBattleRound();
+    }
+  }
+
+  updateUnitClashes(dt) {
+    // Reset clashing flag each frame
+    for (const u of this.units) {
+      u.clashing = false;
+    }
+
+    for (let lane = 0; lane < 3; lane++) {
+      const pUnits = this.units.filter((u) => u.lane === lane && u.owner === 'player' && u.hp > 0);
+      const aUnits = this.units.filter((u) => u.lane === lane && u.owner === 'ai' && u.hp > 0);
+      if (pUnits.length === 0 || aUnits.length === 0) continue;
+
+      // Check pairs within head-on clash range along the path
+      for (const pu of pUnits) {
+        let nearestFoe = null;
+        let nearestGap = Infinity;
+        for (const au of aUnits) {
+          const gap = Math.abs(au.dist - pu.dist);
+          if (gap <= GAME_CONFIG.clashRange && gap < nearestGap) {
+            nearestGap = gap;
+            nearestFoe = au;
+          }
+        }
+        if (nearestFoe) {
+          pu.clashing = true;
+          nearestFoe.clashing = true;
+
+          pu.clashCooldown -= dt;
+          if (pu.clashCooldown <= 0) {
+            pu.clashCooldown = GAME_CONFIG.clashTickSec;
+            this.resolveClashStrike(pu, nearestFoe);
+          }
+
+          nearestFoe.clashCooldown -= dt;
+          if (nearestFoe.clashCooldown <= 0 && nearestFoe.hp > 0 && pu.hp > 0) {
+            nearestFoe.clashCooldown = GAME_CONFIG.clashTickSec;
+            this.resolveClashStrike(nearestFoe, pu);
+          }
+        }
+      }
+    }
+  }
+
+  resolveClashStrike(attacker, defender) {
+    if (attacker.hp <= 0 || defender.hp <= 0) return;
+    const mult = getRpsMultiplier(attacker.type, defender.type);
+    const dmg = attacker.clashDmg * mult;
+    const isCounter = mult > 1.5;
+
+    const midX = (attacker.x + defender.x) / 2;
+    const midY = (attacker.y + defender.y) / 2;
+    this.clashFlashes.push({
+      x: midX,
+      y: midY,
+      color: isCounter ? '#fde047' : '#e2e8f0',
+      radius: isCounter ? 16 : 10,
+      alpha: 1,
+    });
+    this.spawnParticles(midX, midY, isCounter ? '#fde047' : '#ffffff', isCounter ? 7 : 3, 75);
+
+    if (isCounter && !attacker.counterShown) {
+      attacker.counterShown = true;
+      const uDef = UNITS[attacker.type];
+      this.addFloatText(
+        midX,
+        midY - 18,
+        `${uDef.rpsIcon} 2× COUNTER!`,
+        attacker.owner === 'player' ? '#fde047' : '#fb7185',
+        1.1
+      );
+    }
+
+    sfx.clashHit(isCounter);
+    const killed = this.damageUnit(defender, dmg, isCounter ? 0.8 : 0.25, attacker.owner, null);
+    if (killed) {
+      this.sides[attacker.owner].clashWins += 1;
+    }
+  }
+
+  damageUnit(unit, rawDamage, armorPierce, killerSide, tower) {
+    if (unit.hp <= 0) return false;
+    const effectiveArmor = unit.armor * (1 - armorPierce);
+    const dmg = Math.max(2, rawDamage * (1 - effectiveArmor));
+    unit.hp -= dmg;
+    unit.hitFlash = 1;
+
+    if (unit.hp <= 0) {
+      const killer = this.sides[killerSide];
+      let salvageMult = 1.0;
+      if (tower) {
+        tower.kills += 1;
+        salvageMult += this.getTowerStats(tower).killBonus;
+      }
+      const reward = Math.round(unit.bounty * salvageMult);
+      killer.energy += reward;
+      killer.totalEarned += reward;
+      killer.kills += 1;
+
+      const uDef = UNITS[unit.type];
+      this.spawnParticles(unit.x, unit.y, uDef.color, 12, 100);
+      if (killerSide === 'player') {
+        this.addFloatText(unit.x, unit.y - 10, `+${reward}⚡`, '#4ade80', 0.85);
+        sfx.unitKill();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  updateEffects(dt) {
     for (let i = this.beams.length - 1; i >= 0; i--) {
       this.beams[i].alpha -= dt * 4.5;
       if (this.beams[i].alpha <= 0) this.beams.splice(i, 1);
     }
-
     for (let i = this.explosions.length - 1; i >= 0; i--) {
       const e = this.explosions[i];
       e.radius += (e.maxRadius - e.radius) * Math.min(1, dt * 12);
       e.alpha -= dt * 3.1;
       if (e.alpha <= 0) this.explosions.splice(i, 1);
     }
-
+    for (let i = this.clashFlashes.length - 1; i >= 0; i--) {
+      const c = this.clashFlashes[i];
+      c.alpha -= dt * 4.8;
+      if (c.alpha <= 0) this.clashFlashes.splice(i, 1);
+    }
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const pt = this.particles[i];
       pt.x += pt.vx * dt;
@@ -627,48 +835,11 @@ export class GameEngine {
       pt.life -= dt;
       if (pt.life <= 0) this.particles.splice(i, 1);
     }
-
     for (let i = this.floatTexts.length - 1; i >= 0; i--) {
       const ft = this.floatTexts[i];
       ft.y -= 26 * dt;
       ft.life -= dt;
       if (ft.life <= 0) this.floatTexts.splice(i, 1);
-    }
-
-    for (let i = this.bridgeBolts.length - 1; i >= 0; i--) {
-      const b = this.bridgeBolts[i];
-      b.t += dt / b.duration;
-      if (b.t >= 1) this.bridgeBolts.splice(i, 1);
-    }
-  }
-
-  applyDamage(board, tower, unit, rawDamage, armorPierce = 0) {
-    if (unit.hp <= 0) return;
-    const effectiveArmor = unit.armor * (1 - armorPierce);
-    const dmg = Math.max(2, rawDamage * (1 - effectiveArmor));
-    unit.hp -= dmg;
-    unit.hitFlash = 1;
-
-    if (unit.hp <= 0) {
-      const idx = board.units.indexOf(unit);
-      if (idx !== -1) board.units.splice(idx, 1);
-
-      let salvageMult = 1.0;
-      if (tower) {
-        tower.kills += 1;
-        salvageMult += this.getTowerStats(tower).killBonus;
-      }
-      const reward = Math.round(unit.bounty * salvageMult);
-      board.energy += reward;
-      board.totalEarned += reward;
-      board.kills += 1;
-
-      const uDef = UNITS[unit.type];
-      this.spawnParticles(unit.x, unit.y, uDef.color, 12, 100);
-      if (board.side === 'player') {
-        this.addFloatText(unit.x, unit.y - 10, `+${reward}⚡`, '#4ade80', 0.85);
-        sfx.unitKill();
-      }
     }
   }
 
@@ -693,124 +864,131 @@ export class GameEngine {
     this.floatTexts.push({ x, y, text, color, life, maxLife: life });
   }
 
-  // Reactive AI opponent: defends weak lanes, upgrades towers for eco, and loads hopper combos
-  updateAI(dt) {
+  // AI Prep Phase: plan Hopper wave for the round, adapting RPS mix to Player's last round!
+  aiPrepareRoundHopper() {
+    this.aiPreparedRound = this.round;
+    const ai = this.sides.ai;
+    const player = this.sides.player;
+
+    // Reserve some energy for mid-round reactive towers!
+    const desiredReserve = Math.min(ai.energy * (1 - this.difficulty.aiPrepBudgetRatio), 65);
+    const maxUnitsForRound = Math.min(GAME_CONFIG.hopperMaxSlots, 2 + this.round);
+
+    // Determine player's favorite unit type from previous round to counter
+    const counts = player.lastRoundUnitCounts;
+    let counterType = null;
+    const maxCount = Math.max(counts.striker, counts.breaker, counts.bulwark);
+    if (maxCount > 0 && Math.random() < this.difficulty.aiCounterChance) {
+      if (counts.striker === maxCount) counterType = 'bulwark';
+      else if (counts.breaker === maxCount) counterType = 'striker';
+      else counterType = 'breaker';
+    }
+
+    // Scout player's weakest lane
+    const playerLaneDef = [0, 0, 0];
+    for (const t of player.towers) {
+      const pad = player.pads.find((p) => p.id === t.padId);
+      if (pad) {
+        for (const l of pad.lanes) playerLaneDef[l] += t.level;
+      }
+    }
+    const minDef = Math.min(...playerLaneDef);
+    const weakLanes = [0, 1, 2].filter((l) => playerLaneDef[l] <= minDef + 0.5);
+    const primaryLane = weakLanes[Math.floor(Math.random() * weakLanes.length)];
+
+    const types = ['striker', 'breaker', 'bulwark'];
+    let loaded = 0;
+
+    while (
+      loaded < maxUnitsForRound &&
+      ai.hopper.length < GAME_CONFIG.hopperMaxSlots &&
+      ai.energy - desiredReserve >= UNITS.striker.cost
+    ) {
+      let pickType;
+      if (counterType && Math.random() < 0.55) {
+        pickType = counterType;
+      } else {
+        pickType = types[Math.floor(Math.random() * types.length)];
+      }
+      if (ai.energy < UNITS[pickType].cost) pickType = 'striker';
+
+      // Mix primary lane push with occasional flank on other paths
+      const lane = Math.random() < 0.62 ? primaryLane : Math.floor(Math.random() * 3);
+      if (!this.loadHopper('ai', pickType, lane)) break;
+      loaded++;
+    }
+  }
+
+  // AI Prep Phase: optionally drop 1 starter tower if it has spare energy
+  updateAIPrepDefense(dt) {
+    this.aiTimer -= dt;
+    if (this.aiTimer > 0) return;
+    this.aiTimer = 2.5;
+    const ai = this.sides.ai;
+    if (ai.towers.length === 0 && ai.energy >= TOWERS.pulse.cost) {
+      const crossPads = ai.pads.filter((p) => p.towerId === null && p.lanes.length > 1);
+      const pad = crossPads[Math.floor(Math.random() * crossPads.length)];
+      if (pad) this.placeTower('ai', pad.id, 'pulse');
+    }
+  }
+
+  // AI Battle Phase: actively react to weak lanes by placing/upgrading towers mid-round!
+  updateAIBattleDefense(dt) {
     this.aiTimer -= dt;
     if (this.aiTimer > 0) return;
     this.aiTimer = this.difficulty.aiThinkInterval * (0.85 + Math.random() * 0.3);
 
     const ai = this.sides.ai;
-    const player = this.sides.player;
 
-    // Evaluate lane defense coverage on AI board
-    const aiLanePower = [0, 0, 0];
+    // Measure incoming player threat per lane (especially units crossing midline into AI half!)
+    const threatByLane = [0, 0, 0];
+    for (const u of this.units) {
+      if (u.owner !== 'player') continue;
+      const inAiHalf = u.x >= MID_X - 40 ? 2.2 : 0.8;
+      threatByLane[u.lane] += u.hp * inAiHalf;
+    }
+
+    const aiLaneDef = [0, 0, 0];
     for (const t of ai.towers) {
       const pad = ai.pads.find((p) => p.id === t.padId);
       if (pad) {
-        for (const l of pad.lanes) aiLanePower[l] += t.level * 1.2;
+        for (const l of pad.lanes) aiLaneDef[l] += t.level;
       }
     }
 
-    // Evaluate incoming threats per lane on AI board
-    const incomingThreat = [0, 0, 0];
-    for (const u of ai.units) {
-      incomingThreat[u.lane] += u.hp;
-    }
-
-    // Priority 1: Emergency defense if a lane has active units and weak defense
+    // Find most threatened lane
     let urgentLane = -1;
-    let highestDanger = 0;
+    let worstRatio = 0;
     for (let l = 0; l < 3; l++) {
-      const danger = incomingThreat[l] / (aiLanePower[l] + 0.6);
-      if (incomingThreat[l] > 50 && danger > highestDanger) {
-        highestDanger = danger;
-        urgentLane = l;
+      if (threatByLane[l] > 60) {
+        const ratio = threatByLane[l] / (aiLaneDef[l] + 0.5);
+        if (ratio > worstRatio) {
+          worstRatio = ratio;
+          urgentLane = l;
+        }
       }
     }
 
-    const wantDefense =
-      urgentLane !== -1 ||
-      ai.towers.length < 3 ||
-      (ai.towers.length < 8 && Math.random() > this.difficulty.aiAggression);
-
-    if (wantDefense) {
-      // Decide whether to upgrade an existing tower (boosts eco + defense) or build new
-      const upgradeable = ai.towers.filter((t) => t.level < 3);
-      const shouldUpgrade =
-        ai.towers.length >= 3 &&
-        upgradeable.length > 0 &&
-        Math.random() < this.difficulty.aiMaxUpgradeChance;
-
-      if (shouldUpgrade) {
-        // Prefer upgrading cross-lane towers first
-        upgradeable.sort((a, b) => {
-          const pa = ai.pads.find((p) => p.id === a.padId);
-          const pb = ai.pads.find((p) => p.id === b.padId);
-          return (pb?.lanes.length || 1) - (pa?.lanes.length || 1);
-        });
-        const pick = upgradeable[0];
-        if (this.upgradeTower('ai', pick.id)) return;
-      }
-
-      // Build on an open pad covering the most needed lane
-      const openPads = ai.pads.filter((p) => p.towerId === null);
-      if (openPads.length > 0) {
-        const targetLane =
-          urgentLane !== -1
-            ? urgentLane
-            : aiLanePower.indexOf(Math.min(...aiLanePower));
-
-        const matching = openPads.filter((p) => p.lanes.includes(targetLane));
-        const pool = matching.length > 0 ? matching : openPads;
-        // Prefer cross-lane pads
-        pool.sort((a, b) => b.lanes.length - a.lanes.length);
-        const pad = pool[0];
-
-        // Choose tower type smartly
-        let towerType = 'pulse';
-        const counts = { pulse: 0, mortar: 0, prism: 0 };
-        for (const t of ai.towers) counts[t.type]++;
-        if (counts.pulse >= 2 && counts.mortar === 0 && ai.energy >= TOWERS.mortar.cost) {
-          towerType = 'mortar';
-        } else if (counts.prism < counts.mortar && ai.energy >= TOWERS.prism.cost) {
-          towerType = 'prism';
-        } else if (ai.energy >= TOWERS.mortar.cost && Math.random() < 0.45) {
-          towerType = Math.random() < 0.55 ? 'mortar' : 'prism';
-        }
-
-        if (this.placeTower('ai', pad.id, towerType)) return;
-      }
+    // Upgrade an existing tower on that lane (or cross-lane) if strong eco play
+    if (ai.towers.length >= 2 && Math.random() < 0.42) {
+      const upgradeable = ai.towers.filter((t) => {
+        if (t.level >= 3) return false;
+        if (urgentLane === -1) return true;
+        const pad = ai.pads.find((p) => p.id === t.padId);
+        return pad && pad.lanes.includes(urgentLane);
+      });
+      if (upgradeable.length > 0 && this.upgradeTower('ai', upgradeable[0].id)) return;
     }
 
-    // Priority 2: Load AI Hopper targeting Player's weakest lane!
-    if (ai.hopper.length < GAME_CONFIG.hopperMaxSlots && ai.energy >= UNITS.scout.cost) {
-      const playerLaneDefense = [0, 0, 0];
-      for (const t of player.towers) {
-        const pad = player.pads.find((p) => p.id === t.padId);
-        if (pad) {
-          for (const l of pad.lanes) playerLaneDefense[l] += t.level;
-        }
-      }
-      // Pick weakest player lane (with slight randomness so it's not 100% predictable)
-      const minDef = Math.min(...playerLaneDefense);
-      const weakestLanes = [0, 1, 2].filter((l) => playerLaneDefense[l] <= minDef + 0.5);
-      const attackLane = weakestLanes[Math.floor(Math.random() * weakestLanes.length)];
-
-      // Build smart hopper combos: lead with tank if affordable, follow with scouts/disruptors
-      let unitId = 'scout';
-      if (ai.hopper.length === 0 && ai.energy >= UNITS.juggernaut.cost && this.time > 25 && Math.random() < 0.6) {
-        unitId = 'juggernaut';
-      } else if (ai.energy >= UNITS.disruptor.cost && this.time > 20 && Math.random() < 0.35) {
-        unitId = 'disruptor';
-      } else if (ai.energy >= UNITS.trooper.cost && Math.random() < 0.5) {
-        unitId = 'trooper';
-      }
-
-      this.loadHopper('ai', unitId, attackLane);
-
-      // Launch early if hopper is packed with 4+ units and synergy active
-      if (ai.hopper.length >= 4 && Math.random() < 0.5) {
-        this.launchHopper('ai');
+    // Place reactive tower on urgent lane
+    if (urgentLane !== -1) {
+      const open = ai.pads.filter((p) => p.towerId === null && p.lanes.includes(urgentLane));
+      if (open.length > 0) {
+        open.sort((a, b) => b.lanes.length - a.lanes.length);
+        let type = 'pulse';
+        if (ai.energy >= TOWERS.prism.cost && Math.random() < 0.35) type = 'prism';
+        else if (ai.energy >= TOWERS.mortar.cost && Math.random() < 0.45) type = 'mortar';
+        this.placeTower('ai', open[0].id, type);
       }
     }
   }

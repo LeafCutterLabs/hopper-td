@@ -1,8 +1,7 @@
 import {
-  BOARD_W,
-  BRIDGE_W,
+  CONNECTED_PATHS,
   GAME_CONFIG,
-  PATHS_LOCAL,
+  MID_X,
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
@@ -17,22 +16,27 @@ const engine = new GameEngine('normal');
 const renderer = new GameRenderer(canvas);
 
 // DOM references
+const elRoundLabel = document.getElementById('round-label');
+const elPhaseLabel = document.getElementById('phase-label');
 const elPlayerHp = document.getElementById('player-hp');
 const elPlayerEnergy = document.getElementById('player-energy');
 const elPlayerIncome = document.getElementById('player-income');
 const elPlayerEcoDetail = document.getElementById('player-eco-detail');
 const elAiHp = document.getElementById('ai-hp');
 const elAiEnergy = document.getElementById('ai-energy');
-const elAiIncome = document.getElementById('ai-income');
+const elAiHopperCount = document.getElementById('ai-hopper-count');
 
 const elTowerButtons = document.getElementById('tower-buttons');
 const elTowerInspector = document.getElementById('tower-inspector');
+const elHopperPanel = document.getElementById('hopper-panel');
+const elHopperLockBadge = document.getElementById('hopper-lock-badge');
 const elHopperSlots = document.getElementById('hopper-slots');
 const elSynergyRow = document.getElementById('synergy-row');
 const elUnitButtons = document.getElementById('unit-buttons');
-const elBtnLaunch = document.getElementById('btn-launch');
-const elHopperTimer = document.getElementById('hopper-timer');
-const elHopperTimerFill = document.getElementById('hopper-timer-fill');
+const elBtnStartRound = document.getElementById('btn-start-round');
+const elStartRoundLabel = document.getElementById('start-round-label');
+const elPrepTimer = document.getElementById('prep-timer');
+const elPrepTimerFill = document.getElementById('prep-timer-fill');
 const elLanePicker = document.getElementById('lane-picker');
 
 const elDifficulty = document.getElementById('difficulty-select');
@@ -52,7 +56,6 @@ const elBtnPlayAgain = document.getElementById('btn-play-again');
 const elHelpOverlay = document.getElementById('help-overlay');
 const elBtnCloseHelp = document.getElementById('btn-close-help');
 
-// Build static Tower & Unit Cards
 function initDeckButtons() {
   elTowerButtons.innerHTML = '';
   for (const t of TOWER_LIST) {
@@ -95,7 +98,7 @@ function initDeckButtons() {
       </div>
       <div class="card-meta">
         <span>${u.role}</span>
-        <span>+${u.incomeBonus.toFixed(1)}/s <kbd>${u.key}</kbd></span>
+        <span><kbd>${u.key}</kbd></span>
       </div>
     `;
     btn.addEventListener('click', () => {
@@ -106,25 +109,21 @@ function initDeckButtons() {
   }
 }
 
-// Target lane buttons
 elLanePicker.querySelectorAll('.lane-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
+    if (engine.isHopperLocked()) return;
     engine.selectedTargetLane = Number(btn.dataset.lane);
     syncUI();
   });
 });
 
-// Launch button
-elBtnLaunch.addEventListener('click', () => {
-  engine.launchHopper('player');
+elBtnStartRound.addEventListener('click', () => {
+  engine.startBattleRound();
   syncUI();
 });
 
-// Top Controls
 elDifficulty.addEventListener('change', () => {
-  engine.reset(elDifficulty.value);
-  elGameOverOverlay.classList.add('hidden');
-  syncUI();
+  restartGame();
 });
 
 elBtnSpeed.addEventListener('click', () => {
@@ -164,17 +163,20 @@ function restartGame() {
   elBtnSpeed.textContent = '1x';
   elBtnSpeed.classList.remove('active');
   elGameOverOverlay.classList.add('hidden');
+  lastHopperKey = '';
+  lastInspectorKey = '';
+  shownGameOver = false;
   syncUI();
 }
 
 elBtnReset.addEventListener('click', restartGame);
 elBtnPlayAgain.addEventListener('click', restartGame);
 
-// Canvas interactions: hover pads, place/select towers, or click central bridge lane tubes!
+// Canvas interactions: hover/click Player pads (left half) OR click Midline path badges during Prep
 canvas.addEventListener('mousemove', (e) => {
   const pos = renderer.clientToWorld(e.clientX, e.clientY);
   let foundPad = null;
-  if (pos.x <= BOARD_W) {
+  if (pos.x <= MID_X) {
     for (const pad of engine.sides.player.pads) {
       if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
         foundPad = pad.id;
@@ -193,11 +195,11 @@ canvas.addEventListener('click', (e) => {
   if (engine.winner) return;
   const pos = renderer.clientToWorld(e.clientX, e.clientY);
 
-  // Clicking the central Hopper Conduit lane tubes switches target lane
-  if (pos.x >= BOARD_W && pos.x <= BOARD_W + BRIDGE_W) {
-    const laneYs = [82, 230, 378];
+  // Clicking Midline North/Center/South badges picks path during Prep
+  if (!engine.isHopperLocked() && Math.abs(pos.x - MID_X) <= 48) {
+    const laneYs = [90, 230, 372];
     for (let i = 0; i < 3; i++) {
-      if (Math.abs(pos.y - laneYs[i]) <= 22) {
+      if (Math.abs(pos.y - laneYs[i]) <= 18) {
         engine.selectedTargetLane = i;
         syncUI();
         return;
@@ -205,8 +207,8 @@ canvas.addEventListener('click', (e) => {
     }
   }
 
-  // Clicking on Player board
-  if (pos.x <= BOARD_W) {
+  // Clicking on Player territory (works anytime — Prep AND Battle!)
+  if (pos.x <= MID_X) {
     for (const pad of engine.sides.player.pads) {
       if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 21) {
         if (pad.towerId !== null) {
@@ -231,20 +233,21 @@ window.addEventListener('keydown', (e) => {
   if (key === '1') { engine.selectedBuildTower = 'pulse'; engine.selectedTowerId = null; syncUI(); }
   else if (key === '2') { engine.selectedBuildTower = 'mortar'; engine.selectedTowerId = null; syncUI(); }
   else if (key === '3') { engine.selectedBuildTower = 'prism'; engine.selectedTowerId = null; syncUI(); }
-  else if (key === 'a') { engine.selectedTargetLane = 0; syncUI(); }
-  else if (key === 's') { engine.selectedTargetLane = 1; syncUI(); }
-  else if (key === 'd') { engine.selectedTargetLane = 2; syncUI(); }
-  else if (key === 'q') { engine.loadHopper('player', 'scout', engine.selectedTargetLane); syncUI(); }
-  else if (key === 'w') { engine.loadHopper('player', 'trooper', engine.selectedTargetLane); syncUI(); }
-  else if (key === 'e') { engine.loadHopper('player', 'disruptor', engine.selectedTargetLane); syncUI(); }
-  else if (key === 'r') { engine.loadHopper('player', 'juggernaut', engine.selectedTargetLane); syncUI(); }
+  else if (key === 'a' && !engine.isHopperLocked()) { engine.selectedTargetLane = 0; syncUI(); }
+  else if (key === 's' && !engine.isHopperLocked()) { engine.selectedTargetLane = 1; syncUI(); }
+  else if (key === 'd' && !engine.isHopperLocked()) { engine.selectedTargetLane = 2; syncUI(); }
+  else if (key === 'q') { engine.loadHopper('player', 'striker', engine.selectedTargetLane); syncUI(); }
+  else if (key === 'w') { engine.loadHopper('player', 'breaker', engine.selectedTargetLane); syncUI(); }
+  else if (key === 'e') { engine.loadHopper('player', 'bulwark', engine.selectedTargetLane); syncUI(); }
   else if (key === 'u' && engine.selectedTowerId) {
     engine.upgradeTower('player', engine.selectedTowerId);
     syncUI();
   } else if (e.code === 'Space') {
     e.preventDefault();
-    engine.launchHopper('player');
-    syncUI();
+    if (engine.phase === 'prep') {
+      engine.startBattleRound();
+      syncUI();
+    }
   } else if (e.key === 'Escape') {
     if (!elHelpOverlay.classList.contains('hidden')) {
       elHelpOverlay.classList.add('hidden');
@@ -266,7 +269,18 @@ function syncUI() {
   const p = engine.sides.player;
   const ai = engine.sides.ai;
   const pInc = engine.getIncomeBreakdown('player');
-  const aiInc = engine.getIncomeBreakdown('ai');
+  const locked = engine.isHopperLocked();
+
+  // Round & Phase Pill
+  elRoundLabel.textContent = `R${engine.round}`;
+  elPhaseLabel.className = `phase-tag ${engine.phase}`;
+  if (engine.phase === 'prep') {
+    elPhaseLabel.textContent = `PREP ${Math.ceil(engine.phaseTimer)}s`;
+  } else if (engine.phase === 'battle') {
+    elPhaseLabel.textContent = 'BATTLE';
+  } else {
+    elPhaseLabel.textContent = 'CLEAR!';
+  }
 
   elPlayerHp.textContent = `${p.hp}/${p.maxHp}`;
   elPlayerEnergy.textContent = Math.floor(p.energy);
@@ -275,9 +289,12 @@ function syncUI() {
 
   elAiHp.textContent = `${ai.hp}/${ai.maxHp}`;
   elAiEnergy.textContent = Math.floor(ai.energy);
-  elAiIncome.textContent = `+${aiInc.total.toFixed(1)}/s`;
+  elAiHopperCount.textContent =
+    engine.phase === 'prep'
+      ? `Loaded: ${ai.hopper.length}/6`
+      : `Left: ${ai.deployQueue.length}`;
 
-  // Update Tower Card states
+  // Tower Cards (always interactive!)
   elTowerButtons.querySelectorAll('.card-btn').forEach((btn) => {
     const id = btn.dataset.towerId;
     const def = TOWER_LIST.find((t) => t.id === id);
@@ -285,27 +302,51 @@ function syncUI() {
     btn.classList.toggle('cant-afford', p.energy < def.cost);
   });
 
-  // Update Unit Card states
+  // Hopper Lock Visual State
+  elHopperPanel.classList.toggle('locked', locked);
+  elHopperLockBadge.className = `lock-badge ${locked ? 'locked' : 'open'}`;
+  elHopperLockBadge.textContent = locked ? `LOCKED (ROUND ${engine.round})` : 'OPEN (PREP)';
+
+  // Unit Cards (disabled when Hopper is locked for the round!)
   const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;
   elUnitButtons.querySelectorAll('.card-btn').forEach((btn) => {
     const id = btn.dataset.unitId;
     const def = UNITS[id];
-    btn.classList.toggle('cant-afford', hopperFull || p.energy < def.cost);
+    btn.disabled = locked;
+    btn.classList.toggle('cant-afford', locked || hopperFull || p.energy < def.cost);
   });
 
-  // Update Lane Picker
+  // Lane Picker
   elLanePicker.querySelectorAll('.lane-btn').forEach((btn) => {
+    btn.disabled = locked;
     btn.classList.toggle('active', Number(btn.dataset.lane) === engine.selectedTargetLane);
   });
 
-  // Update Hopper Timer & Launch Button
-  elHopperTimer.textContent = `${Math.max(0, engine.sides.player.hopperTimer).toFixed(1)}s`;
-  const pct = (engine.sides.player.hopperTimer / GAME_CONFIG.hopperAutoReleaseSec) * 100;
-  elHopperTimerFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  elBtnLaunch.disabled = p.hopper.length === 0;
+  // Start Round Button & Prep Timer
+  if (engine.phase === 'prep') {
+    elBtnStartRound.disabled = false;
+    elStartRoundLabel.textContent = 'START ROUND';
+    elPrepTimer.textContent = `${Math.max(0, engine.phaseTimer).toFixed(1)}s`;
+    const pct = (engine.phaseTimer / GAME_CONFIG.prepDurationSec) * 100;
+    elPrepTimerFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  } else if (engine.phase === 'battle') {
+    elBtnStartRound.disabled = true;
+    elStartRoundLabel.textContent = 'HOPPER LOCKED';
+    const rem = p.deployQueue.length + engine.units.filter((u) => u.owner === 'player').length;
+    elPrepTimer.textContent = `${rem} active`;
+    elPrepTimerFill.style.width = '0%';
+  } else {
+    elBtnStartRound.disabled = true;
+    elStartRoundLabel.textContent = 'ROUND CLEAR';
+    elPrepTimer.textContent = 'Next prep...';
+    elPrepTimerFill.style.width = '100%';
+  }
 
-  // Rebuild Hopper Slots only when contents change
-  const hopperKey = p.hopper.map((item) => `${item.id}:${item.unitId}:${item.lane}`).join('|');
+  // Rebuild Hopper Slots when contents or deployment state changes
+  const hopperKey =
+    `${engine.phase}|` +
+    p.hopper.map((item) => `${item.id}:${item.unitId}:${item.lane}:${item.deployed ? 1 : 0}`).join('|');
+
   if (hopperKey !== lastHopperKey) {
     lastHopperKey = hopperKey;
     elHopperSlots.innerHTML = '';
@@ -314,17 +355,22 @@ function syncUI() {
       const item = p.hopper[i];
       if (item) {
         const uDef = UNITS[item.unitId];
-        const pathDef = PATHS_LOCAL[item.lane];
-        slot.className = 'hopper-slot filled';
-        slot.title = `${uDef.name} → ${pathDef.name} (Click to remove for full refund)`;
+        const pathDef = CONNECTED_PATHS[item.lane];
+        const shortLane = item.lane === 0 ? 'NORTH' : item.lane === 1 ? 'CENTER' : 'SOUTH';
+        slot.className = `hopper-slot filled${locked ? ' locked-slot' : ''}${item.deployed ? ' deployed-slot' : ''}`;
+        slot.title = locked
+          ? `${uDef.name} → ${pathDef.name} (${item.deployed ? 'Deployed from Core' : 'Queued for this round'})`
+          : `${uDef.name} → ${pathDef.name} (Click to remove for 100% refund)`;
         slot.innerHTML = `
           <span class="shape-dot shape-${uDef.shape}" style="background:${uDef.color}"></span>
-          <span class="slot-lane-tag" style="background:${pathDef.color}">${pathDef.shortName}</span>
+          <span class="slot-lane-tag" style="background:${pathDef.color}">${shortLane}</span>
         `;
-        slot.addEventListener('click', () => {
-          engine.removeHopperSlot('player', i);
-          syncUI();
-        });
+        if (!locked) {
+          slot.addEventListener('click', () => {
+            engine.removeHopperSlot('player', i);
+            syncUI();
+          });
+        }
       } else {
         slot.className = 'hopper-slot';
         slot.textContent = i + 1;
@@ -332,15 +378,20 @@ function syncUI() {
       elHopperSlots.appendChild(slot);
     }
 
-    // Update Hopper Synergy Badges
+    // RPS legend + Synergy badges (or locked reminder during battle)
     const syns = evaluateHopperSynergies(p.hopper);
-    if (syns.length === 0) {
+    const legendHtml =
+      '<span class="rps-legend"><strong style="color:#38bdf8">▲ Striker</strong> &gt; <strong style="color:#e879f9">◆ Breaker</strong> &gt; <strong style="color:#fb923c">⬡ Bulwark</strong> &gt; <strong style="color:#38bdf8">▲</strong></span>';
+    if (locked) {
       elSynergyRow.innerHTML =
-        '<span class="synergy-idle">Tip: Stack 4+ units, lead with Juggernaut, or split across all 3 paths for Hopper Synergies!</span>';
-    } else {
-      elSynergyRow.innerHTML = syns
-        .map((s) => `<span class="synergy-badge" title="${s.desc}">★ ${s.name}: ${s.desc}</span>`)
+        `<span class="locked-note">Hopper locked — place or upgrade towers live on weak paths!</span>${legendHtml}`;
+    } else if (syns.length > 0) {
+      const badges = syns
+        .map((s) => `<span class="synergy-badge" title="${s.desc}">★ ${s.name} (${s.desc})</span>`)
         .join('');
+      elSynergyRow.innerHTML = `${badges}${legendHtml}`;
+    } else {
+      elSynergyRow.innerHTML = legendHtml;
     }
   }
 
@@ -354,7 +405,7 @@ function syncUI() {
     lastInspectorKey = inspectorKey;
     if (!selTower) {
       elTowerInspector.innerHTML =
-        '<span class="inspector-empty">Select a built tower on your board to upgrade its combat power &amp; ⚡ Energy generator.</span>';
+        '<span class="inspector-empty">Select a built tower on your side to upgrade its combat power &amp; ⚡ Energy generator.</span>';
     } else {
       const stats = engine.getTowerStats(selTower);
       const refund = Math.round(selTower.totalInvested * GAME_CONFIG.sellRefundRatio);
@@ -405,14 +456,14 @@ function syncUI() {
     const won = engine.winner === 'player';
     elGameOverBadge.textContent = won ? 'VICTORY' : 'DEFEAT';
     elGameOverBadge.classList.toggle('defeat', !won);
-    elGameOverTitle.textContent = won ? 'AI Core Breached!' : 'Your Core Fell!';
+    elGameOverTitle.textContent = won ? 'Opponent Core Breached!' : 'Your Core Fell!';
     elGameOverSub.textContent = won
-      ? 'Your economy and hopper surges cracked the enemy defense.'
-      : 'Enemy hopper waves overwhelmed your lanes. Try upgrading towers earlier for ⚡ income!';
+      ? 'Your RPS matchups and mid-round tower defenses broke through!'
+      : 'Opponent waves overwhelmed a weak lane. Counter their RPS mix and reinforce live!';
     elGameOverStats.innerHTML = `
-      <div class="modal-stat-box"><span class="lbl">Match Time</span><span class="val">${Math.floor(engine.time)}s</span></div>
-      <div class="modal-stat-box"><span class="lbl">Units Killed</span><span class="val">${p.kills}</span></div>
-      <div class="modal-stat-box"><span class="lbl">Units Launched</span><span class="val">${p.sentCount}</span></div>
+      <div class="modal-stat-box"><span class="lbl">Rounds Played</span><span class="val">${engine.round}</span></div>
+      <div class="modal-stat-box"><span class="lbl">Total Kills</span><span class="val">${p.kills}</span></div>
+      <div class="modal-stat-box"><span class="lbl">RPS Clash Wins</span><span class="val">${p.clashWins}</span></div>
       <div class="modal-stat-box"><span class="lbl">Final Income</span><span class="val">+${pInc.total.toFixed(1)}/s</span></div>
     `;
     elGameOverOverlay.classList.remove('hidden');
@@ -421,7 +472,6 @@ function syncUI() {
   }
 }
 
-// Main Animation Loop
 initDeckButtons();
 syncUI();
 
