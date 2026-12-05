@@ -125,6 +125,12 @@
         <div class="inspector-bar" id="tower-inspector">
           <span class="inspector-empty">Select a built tower on your side to upgrade its combat power &amp; ⚡ Energy generator.</span>
         </div>
+
+        <!-- Landscape-only quick Hopper drawer toggle & Start Round shortcut -->
+        <div class="landscape-quick-actions" id="landscape-quick-actions">
+          <button id="btn-landscape-hopper" class="ls-action-btn">Hopper (0/6)</button>
+          <button id="btn-landscape-start" class="ls-start-btn">Start R1</button>
+        </div>
       </div>
 
       <!-- RIGHT: ROUND HOPPER (OPEN IN PREP, LOCKED IN BATTLE!) -->
@@ -135,6 +141,7 @@
             <span id="hopper-lock-badge" class="lock-badge open">OPEN (PREP)</span>
             <button id="btn-upgrade-hopper" class="tier-btn" title="Upgrade all Hopper units' HP, clash DMG, and speed (Shortcut: T)">Tier I → II (68⚡)</button>
           </span>
+          <button id="btn-close-ls-hopper" class="ls-close-btn" title="Close Hopper">✕</button>
           <div class="lane-picker" id="lane-picker">
             <span class="lane-label">PATH:</span>
             <button class="lane-btn" data-lane="0"><kbd>A</kbd> North</button>

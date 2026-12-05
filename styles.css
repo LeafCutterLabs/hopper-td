@@ -229,9 +229,12 @@ body {
   touch-action: none;
 }
 
-/* MOBILE CAMERA BAR & DECK TABS (hidden on desktop) */
+/* MOBILE CAMERA BAR, DECK TABS & LANDSCAPE HELPERS (hidden on desktop) */
 .mobile-cam-bar,
-.mobile-deck-tabs {
+.mobile-deck-tabs,
+.landscape-quick-actions,
+.ls-close-btn,
+.inspector-close-btn {
   display: none;
 }
 
@@ -1095,22 +1098,42 @@ kbd {
 }
 
 /* =========================================================
-   MOBILE LANDSCAPE (short viewport height <= 500px)
+   MOBILE LANDSCAPE (short viewport height <= 520px)
+   Maximize battlefield (~86% of screen) + slim Tower dock!
+   Hopper opens as a compact overlay only if tapped.
    ========================================================= */
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 520px) and (orientation: landscape) {
   body {
-    padding: 4px 8px;
-    align-items: flex-start;
+    padding: 0;
+    align-items: stretch;
+    overflow: hidden;
   }
 
   .app-shell {
-    gap: 4px;
-    max-width: 100%;
+    position: relative;
+    width: 100vw;
+    height: 100dvh;
+    max-width: 100vw;
+    gap: 0;
+    padding: 2px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
   }
 
+  /* Feather-light translucent HUD floating over the top edge of the arena */
   .hud-bar {
-    padding: 3px 8px;
+    position: absolute;
+    top: 4px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    z-index: 12;
+    padding: 3px 7px;
     gap: 6px;
+    border-radius: 9px;
+    background: rgba(9, 14, 26, 0.78);
+    backdrop-filter: blur(5px);
     display: flex;
     flex-wrap: nowrap;
   }
@@ -1123,7 +1146,7 @@ kbd {
   .eco-detail,
   .ai-energy-pill,
   .panel-hint,
-  .synergy-row,
+  .defense-panel .panel-header,
   kbd {
     display: none;
   }
@@ -1131,6 +1154,7 @@ kbd {
   .stat-pill {
     padding: 2px 6px;
     gap: 4px;
+    background: rgba(30, 41, 59, 0.75);
   }
 
   .stat-val {
@@ -1144,16 +1168,20 @@ kbd {
 
   .ctrl-btn,
   .ctrl-select {
-    padding: 3px 6px;
+    padding: 2px 6px;
     font-size: 10.5px;
+    min-height: 24px;
   }
 
+  /* MAX PLAYFIELD: fills ~86% of the landscape screen! */
   .arena-wrap {
-    aspect-ratio: 1124 / 460;
-    height: 48dvh;
-    width: auto;
-    max-width: 100%;
-    margin: 0 auto;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    min-height: 0;
+    border-radius: 8px;
+    border-color: rgba(148, 163, 184, 0.16);
   }
 
   .mobile-cam-bar,
@@ -1161,80 +1189,184 @@ kbd {
     display: none;
   }
 
+  /* Slim single-row Tower + Inspector + Quick Action Dock at the bottom */
   .command-deck {
-    display: grid;
-    grid-template-columns: 1fr 1.25fr;
-    gap: 6px;
+    flex: 0 0 auto;
+    display: block;
+    margin-top: 4px;
   }
 
-  .command-deck .defense-panel,
-  .command-deck .hopper-panel {
+  .defense-panel {
     display: flex;
-  }
-
-  .deck-panel {
-    padding: 5px 8px;
-    gap: 4px;
-  }
-
-  .panel-title {
-    font-size: 10px;
-  }
-
-  .lane-btn {
-    padding: 2px 6px;
-    font-size: 10px;
-  }
-
-  .hopper-slot {
-    height: 30px;
-  }
-
-  .hopper-launch-wrap {
-    width: 122px;
-  }
-
-  .launch-btn {
-    padding: 3px 6px;
-  }
-
-  .launch-label {
-    font-size: 10.5px;
-  }
-
-  .launch-meta {
-    font-size: 9px;
-  }
-
-  .card-btn {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
     padding: 4px 6px;
-    min-height: 34px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.94);
+  }
+
+  .tower-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(84px, 1fr));
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+
+  .tower-row .card-btn {
+    padding: 4px 7px;
+    min-height: 40px;
+    justify-content: center;
     gap: 1px;
   }
 
-  .card-name,
-  .card-cost {
+  .tower-row .card-name,
+  .tower-row .card-cost {
     font-size: 11px;
   }
 
-  .card-meta {
+  .tower-row .card-meta {
     font-size: 9px;
   }
 
   .inspector-bar {
-    min-height: 34px;
-    padding: 4px 7px;
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding: 3px 8px;
+    gap: 8px;
+    overflow: hidden;
   }
 
-  .inspector-title,
-  .inspector-stats,
+  /* When a tower is selected in landscape, swap tower build cards for full-width Inspector (zero clipping!) */
+  .defense-panel.has-selection .tower-row {
+    display: none;
+  }
+
+  .defense-panel:not(.has-selection) .inspector-bar {
+    display: none;
+  }
+
+  .defense-panel:not(.has-selection) .tower-row {
+    flex: 1 1 auto;
+  }
+
+  .inspector-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
   .inspector-empty {
     font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .inspector-title {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .inspector-stats {
+    font-size: 9.5px;
+    white-space: nowrap;
   }
 
   .upgrade-btn,
   .sell-btn {
-    padding: 4px 7px;
+    padding: 5px 7px;
     font-size: 10px;
+    min-height: 30px;
+  }
+
+  .landscape-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+
+  .ls-action-btn {
+    background: #1e293b;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 6px 9px;
+    min-height: 40px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ls-start-btn {
+    border: none;
+    border-radius: 7px;
+    padding: 6px 10px;
+    min-height: 40px;
+    background: linear-gradient(135deg, #06b6d4, #6366f1);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ls-start-btn:disabled {
+    display: none;
+  }
+
+  /* Hopper stays hidden in landscape unless user taps the Hopper pill! */
+  .hopper-panel {
+    display: none;
+  }
+
+  .command-deck.landscape-hopper-open .hopper-panel {
+    display: flex;
+    position: absolute;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    z-index: 18;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .command-deck.landscape-hopper-open .ls-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .hopper-panel .hopper-slot {
+    height: 34px;
+  }
+
+  .hopper-panel .card-btn {
+    padding: 5px 8px;
+    min-height: 38px;
   }
 }

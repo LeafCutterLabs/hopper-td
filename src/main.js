@@ -33,8 +33,12 @@ const elTabBtnHopper = document.getElementById('tab-btn-hopper');
 const elTabBtnDefense = document.getElementById('tab-btn-defense');
 const elBtnMobileStart = document.getElementById('btn-mobile-start');
 const elCommandDeck = document.getElementById('command-deck');
+const elBtnLandscapeHopper = document.getElementById('btn-landscape-hopper');
+const elBtnLandscapeStart = document.getElementById('btn-landscape-start');
+const elBtnCloseLsHopper = document.getElementById('btn-close-ls-hopper');
 
 const elTowerButtons = document.getElementById('tower-buttons');
+const elDefensePanel = document.querySelector('.defense-panel');
 const elTowerInspector = document.getElementById('tower-inspector');
 const elHopperPanel = document.getElementById('hopper-panel');
 const elHopperLockBadge = document.getElementById('hopper-lock-badge');
@@ -133,7 +137,22 @@ elBtnStartRound.addEventListener('click', () => {
 
 elBtnMobileStart.addEventListener('click', () => {
   engine.startBattleRound();
+  elCommandDeck.classList.remove('landscape-hopper-open');
   syncUI();
+});
+
+elBtnLandscapeStart.addEventListener('click', () => {
+  engine.startBattleRound();
+  elCommandDeck.classList.remove('landscape-hopper-open');
+  syncUI();
+});
+
+elBtnLandscapeHopper.addEventListener('click', () => {
+  elCommandDeck.classList.toggle('landscape-hopper-open');
+});
+
+elBtnCloseLsHopper.addEventListener('click', () => {
+  elCommandDeck.classList.remove('landscape-hopper-open');
 });
 
 elBtnUpgradeHopper.addEventListener('click', () => {
@@ -169,14 +188,43 @@ function setMobileTab(tab) {
 elTabBtnHopper.addEventListener('click', () => setMobileTab('hopper'));
 elTabBtnDefense.addEventListener('click', () => setMobileTab('defense'));
 
-// Responsive Canvas Sizing + Smart Portrait Default ('base' for large tappable pads)
+// Responsive Canvas Sizing + Smooth Portrait <-> Landscape Rotation Sync
+function isPortraitPhone() {
+  return window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
+}
+
+function isLandscapePhone() {
+  return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+}
+
+let lastOrientation = isPortraitPhone() ? 'portrait' : isLandscapePhone() ? 'landscape' : 'desktop';
+
 function handleViewportResize() {
-  const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
-  if (isPortraitMobile && renderer.viewMode === 'full' && !handleViewportResize.userPicked) {
+  const portrait = isPortraitPhone();
+  const landscape = isLandscapePhone();
+  const nextOrientation = portrait ? 'portrait' : landscape ? 'landscape' : 'desktop';
+
+  if (nextOrientation !== lastOrientation) {
+    lastOrientation = nextOrientation;
+    elCommandDeck.classList.remove('landscape-hopper-open');
+    if (portrait) {
+      // Rotated to vertical! Snap to Hopper in Prep, Towers in Battle, and My Base camera for big pads
+      setMobileTab(engine.phase === 'prep' ? 'hopper' : 'defense');
+      if (!handleViewportResize.userPicked) {
+        renderer.viewMode = 'base';
+      }
+    } else if (landscape) {
+      // Rotated to horizontal! Full wide 3-path map edge-to-edge for mid-round tower play
+      renderer.viewMode = 'full';
+    } else {
+      renderer.viewMode = 'full';
+    }
+  } else if (portrait && renderer.viewMode === 'full' && !handleViewportResize.userPicked) {
     renderer.viewMode = 'base';
-  } else if (!isPortraitMobile) {
+  } else if (!portrait) {
     renderer.viewMode = 'full';
   }
+
   renderer.resize();
   updateCamButtons();
 }
@@ -187,6 +235,12 @@ elMobileCamBar.addEventListener('click', () => {
 });
 
 window.addEventListener('resize', handleViewportResize);
+window.addEventListener('orientationchange', () => {
+  handleViewportResize();
+  // iOS Safari/Chrome finishes updating viewport height ~120ms after orientationchange
+  setTimeout(handleViewportResize, 120);
+  setTimeout(handleViewportResize, 300);
+});
 if (typeof ResizeObserver !== 'undefined') {
   new ResizeObserver(() => renderer.resize()).observe(elArenaWrap);
 }
@@ -464,29 +518,36 @@ function syncUI() {
     btn.classList.toggle('active', Number(btn.dataset.lane) === engine.selectedTargetLane);
   });
 
-  // Mobile Deck Tab Labels & Smart Phase Auto-Switch
-  elTabBtnHopper.textContent = locked
+  // Mobile Deck Tab Labels, Landscape Quick Actions & Smart Phase Auto-Switch
+  const hopperTabText = locked
     ? `Hopper 🔒`
     : `Hopper (${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots})`;
+  elTabBtnHopper.textContent = hopperTabText;
+  elBtnLandscapeHopper.textContent = hopperTabText;
   elTabBtnDefense.textContent = `Towers (${p.towers.length})`;
   if (engine.phase === 'prep') {
     elBtnMobileStart.disabled = false;
     elBtnMobileStart.textContent = `Start R${engine.round}`;
+    elBtnLandscapeStart.disabled = false;
+    elBtnLandscapeStart.textContent = `Start R${engine.round}`;
   } else if (engine.phase === 'battle') {
     elBtnMobileStart.disabled = true;
     elBtnMobileStart.textContent = `Battle R${engine.round}`;
+    elBtnLandscapeStart.disabled = true;
   } else {
     elBtnMobileStart.disabled = true;
     elBtnMobileStart.textContent = `Clear!`;
+    elBtnLandscapeStart.disabled = true;
   }
 
   if (engine.phase !== lastSyncedPhase) {
     lastSyncedPhase = engine.phase;
-    if (window.innerWidth <= 760) {
+    elCommandDeck.classList.remove('landscape-hopper-open');
+    if (isPortraitPhone()) {
       if (engine.phase === 'battle') {
-        setMobileTab('defense'); // Hopper is locked — show Towers so player can defend live!
+        setMobileTab('defense');
       } else if (engine.phase === 'prep') {
-        setMobileTab('hopper'); // Next round open — show Hopper ready to load!
+        setMobileTab('hopper');
       }
     }
   }
@@ -572,6 +633,7 @@ function syncUI() {
 
   if (inspectorKey !== lastInspectorKey) {
     lastInspectorKey = inspectorKey;
+    elDefensePanel.classList.toggle('has-selection', Boolean(selTower));
     if (!selTower) {
       elTowerInspector.innerHTML =
         '<span class="inspector-empty">Select a built tower on your side to upgrade its combat power &amp; ⚡ Energy generator.</span>';
@@ -599,6 +661,7 @@ function syncUI() {
               : `<button class="upgrade-btn" disabled>MAX LEVEL</button>`
           }
           <button id="btn-sell-tower" class="sell-btn">Sell +${refund}⚡</button>
+          <button id="btn-deselect-tower" class="inspector-close-btn" title="Back to Towers">✕</button>
         </div>
       `;
 
@@ -613,6 +676,13 @@ function syncUI() {
       if (sellBtn) {
         sellBtn.addEventListener('click', () => {
           engine.sellTower('player', selTower.id);
+          syncUI();
+        });
+      }
+      const deselBtn = document.getElementById('btn-deselect-tower');
+      if (deselBtn) {
+        deselBtn.addEventListener('click', () => {
+          engine.selectedTowerId = null;
           syncUI();
         });
       }
