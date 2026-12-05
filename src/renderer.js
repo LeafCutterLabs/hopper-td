@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=16';
+} from './config.js?v=17';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -608,9 +608,9 @@ export class GameRenderer {
     const padEdge = Math.ceil(ph / 2) + 4;
     const radius = Math.round(ph / 2);
 
-    // UP pill: Upgrade (always strictly above tower, clamped inside canvas)
-    const upText = next ? `⬆ ${next.upgradeCost}⚡` : '★ MAX';
-    const upW = isMobile ? (next ? 90 : 76) : (next ? 60 : 50);
+    // UP pill: Upgrade (gold = cost; always strictly above tower)
+    const upText = next ? `⬆ ${next.upgradeCost}` : '★ MAX';
+    const upW = isMobile ? (next ? 82 : 74) : (next ? 52 : 48);
     const upCenterY = Math.max(padEdge, tower.y - offset);
     const upX = Math.max(4, Math.min(CANVAS_W - upW - 4, tower.x - upW / 2));
     const upY = upCenterY - ph / 2;
@@ -631,15 +631,15 @@ export class GameRenderer {
     ctx.translate(upX + upW / 2, upCenterY + 0.5);
     if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = canAfford ? '#090e1a' : next ? '#fda4af' : '#cbd5e1';
-    ctx.font = `800 ${isMobile ? 14 : 10.5}px "Inter", system-ui, sans-serif`;
+    ctx.font = `800 ${isMobile ? 14 : 11}px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(upText, 0, 0);
     ctx.restore();
 
-    // DOWN pill: Sell (always strictly below tower, clamped inside canvas)
-    const downText = `⬇ +${refund}⚡`;
-    const downW = isMobile ? 90 : 60;
+    // DOWN pill: Sell (always strictly below tower)
+    const downText = `⬇ +${refund}`;
+    const downW = isMobile ? 82 : 52;
     const downCenterY = Math.min(CANVAS_H - padEdge, tower.y + offset);
     const downX = Math.max(4, Math.min(CANVAS_W - downW - 4, tower.x - downW / 2));
     const downY = downCenterY - ph / 2;

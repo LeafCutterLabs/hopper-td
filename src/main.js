@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=16';
-import { GameEngine } from './game.js?v=16';
-import { GameRenderer } from './renderer.js?v=16';
-import { sfx } from './audio.js?v=16';
+} from './config.js?v=17';
+import { GameEngine } from './game.js?v=17';
+import { GameRenderer } from './renderer.js?v=17';
+import { sfx } from './audio.js?v=17';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=16';
+} from './net.js?v=17';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -117,7 +117,7 @@ function applyGameAction(side, action) {
           if (!stats.nextLevelData) {
             engine.addFloatText(tower.x, tower.y - 18, 'MAX', '#94a3b8', 0.8);
           } else {
-            engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}⚡`, '#fb7185', 0.8);
+            engine.addFloatText(tower.x, tower.y - 18, `${stats.nextLevelData.upgradeCost}`, '#fb7185', 0.8);
           }
         }
       }
@@ -363,10 +363,10 @@ function initTowerButtons() {
     btn.className = 'tower-chip';
     btn.dataset.towerId = t.id;
     btn.style.setProperty('--chip-color', t.color);
-    btn.title = `${t.name} (${t.role}) — ${t.cost}⚡ [Key ${t.key}]`;
+    btn.title = `${t.name} (${t.role}) — ${t.cost} [Key ${t.key}]`;
     btn.innerHTML = `
       <span class="shape-icon shape-tower shape-${t.shape}" style="background:${t.color}"></span>
-      <span class="chip-cost">${t.cost}⚡</span>
+      <span class="chip-cost">${t.cost}</span>
     `;
     btn.addEventListener('click', () => {
       engine.selectedBuildTower = t.id;
@@ -392,10 +392,10 @@ function initUnitPalette() {
     pillBtn.className = 'unit-pill';
     pillBtn.dataset.unitId = u.id;
     pillBtn.draggable = true;
-    pillBtn.title = `${u.name} (${u.role}) — ${u.cost}⚡ — Click or Drag onto grid`;
+    pillBtn.title = `${u.name} (${u.role}) — ${u.cost} — Click or Drag onto grid`;
     pillBtn.innerHTML = `
       <span class="shape-icon shape-${u.shape}" style="background:${u.color}"></span>
-      <span class="chip-cost">${u.cost}⚡</span>
+      <span class="chip-cost">${u.cost}</span>
       <span class="unit-tier-pips"></span>
     `;
     const pipsEl = pillBtn.querySelector('.unit-tier-pips');
@@ -882,7 +882,7 @@ function syncUI() {
     if (tierInfo.next) {
       ctrl.upBtn.classList.remove('maxed');
       ctrl.upBtn.textContent = `⬆${tierInfo.next.upgradeCost}`;
-      ctrl.upBtn.title = `Upgrade ${u.name} to Tier ${tierInfo.next.name} (${tierInfo.next.upgradeCost}⚡)`;
+      ctrl.upBtn.title = `Upgrade ${u.name} to Tier ${tierInfo.next.name} (${tierInfo.next.upgradeCost})`;
       ctrl.upBtn.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
     } else {
       ctrl.upBtn.classList.add('maxed');
@@ -900,14 +900,13 @@ function syncUI() {
   elBtnClearHopper.disabled = locked || p.hopper.length === 0;
 
   if (slotInfo.next) {
-    const addSlots = slotInfo.next.slots - maxSlots;
     elBtnUpgradeSlots.classList.remove('maxed');
-    elBtnUpgradeSlots.textContent = `+${addSlots}·${slotInfo.next.upgradeCost}⚡`;
-    elBtnUpgradeSlots.title = `Upgrade Slots Lv ${slotInfo.level} (${maxSlots}) → Lv ${slotInfo.next.level} (${slotInfo.next.slots}) for ${slotInfo.next.upgradeCost}⚡`;
+    elBtnUpgradeSlots.textContent = `⬆${slotInfo.next.upgradeCost}`;
+    elBtnUpgradeSlots.title = `Upgrade Slots Lv ${slotInfo.level} (${maxSlots}) → Lv ${slotInfo.next.level} (${slotInfo.next.slots}) — ${slotInfo.next.upgradeCost}`;
     elBtnUpgradeSlots.disabled = p.energy < slotInfo.next.upgradeCost || Boolean(engine.winner);
   } else {
     elBtnUpgradeSlots.classList.add('maxed');
-    elBtnUpgradeSlots.textContent = '★L5';
+    elBtnUpgradeSlots.textContent = '★5';
     elBtnUpgradeSlots.title = `Hopper Slots Max Lv 5 (${maxSlots} slots)`;
     elBtnUpgradeSlots.disabled = true;
   }

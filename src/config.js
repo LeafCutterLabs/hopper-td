@@ -18,13 +18,13 @@ export const GAME_CONFIG = {
   escalationSpeedPerRound: 0.03,
 };
 
-// Hopper Slot Levels (Lv 1 -> Lv 5): expand max units per wave from 3 up to 12!
+// Hopper Slot Levels (Lv 1 -> Lv 5): consistent +2 slots every level (3 -> 5 -> 7 -> 9 -> 11)!
 export const HOPPER_SLOT_LEVELS = [
   { level: 1, slots: 3, upgradeCost: 0 },
   { level: 2, slots: 5, upgradeCost: 40 },
   { level: 3, slots: 7, upgradeCost: 75 },
   { level: 4, slots: 9, upgradeCost: 115 },
-  { level: 5, slots: 12, upgradeCost: 165 },
+  { level: 5, slots: 11, upgradeCost: 160 },
 ];
 
 // Individual Unit Tier Upgrades — specialize in Striker, Breaker, or Bulwark (Tier I -> IV)!

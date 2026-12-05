@@ -12,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=16';
-import { sfx } from './audio.js?v=16';
+} from './config.js?v=17';
+import { sfx } from './audio.js?v=17';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -268,7 +268,7 @@ export class GameEngine {
     tower.genPulse = 1;
 
     this.spawnParticles(tower.x, tower.y, stats.def.accent, 16, 110);
-    this.addFloatText(tower.x, tower.y - 18, `LV ${tower.level} +⚡`, '#fde047');
+    this.addFloatText(tower.x, tower.y - 18, `LV ${tower.level}`, '#fde047');
     if (side === this.localSide) sfx.upgradeTower();
     return true;
   }
@@ -289,7 +289,7 @@ export class GameEngine {
     if (side === this.localSide && this.selectedTowerId === towerId) {
       this.selectedTowerId = null;
     }
-    this.addFloatText(tower.x, tower.y - 12, `+${refund}⚡`, '#86efac');
+    this.addFloatText(tower.x, tower.y - 12, `+${refund}`, '#86efac');
     this.spawnParticles(tower.x, tower.y, '#94a3b8', 10, 70);
     return true;
   }
@@ -620,8 +620,8 @@ export class GameEngine {
       const bonus = GAME_CONFIG.roundClearBonus + towerEcoBonus;
       s.energy += bonus;
       s.totalEarned += bonus;
-      if (side === 'player') {
-        this.addFloatText(s.core.x + 44, s.core.y - 24, `+${bonus}⚡ WAVE BONUS`, '#fde047', 1.6);
+      if (side === this.localSide) {
+        this.addFloatText(s.core.x + 44, s.core.y - 24, `+${bonus}`, '#fde047', 1.5);
       }
     }
 
@@ -743,8 +743,8 @@ export class GameEngine {
           const popVal = Math.floor(tower.genAccum);
           tower.genAccum -= popVal;
           tower.genPulse = 1;
-          if (side === 'player') {
-            this.addFloatText(tower.x, tower.y - 16, `+${popVal}⚡`, '#fde047', 0.9);
+          if (side === this.localSide) {
+            this.addFloatText(tower.x, tower.y - 16, `+${popVal}`, '#fde047', 0.9);
           }
         }
       }
@@ -1065,8 +1065,8 @@ export class GameEngine {
 
       const uDef = UNITS[unit.type];
       this.spawnParticles(unit.x, unit.y, uDef.color, 12, 100);
-      if (killerSide === 'player') {
-        this.addFloatText(unit.x, unit.y - 10, `+${reward}⚡`, '#4ade80', 0.85);
+      if (killerSide === this.localSide) {
+        this.addFloatText(unit.x, unit.y - 10, `+${reward}`, '#4ade80', 0.85);
         sfx.unitKill();
       }
       return true;
