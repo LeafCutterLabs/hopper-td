@@ -17,6 +17,12 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  overscroll-behavior: none;
 }
 
 body {
@@ -24,11 +30,13 @@ body {
   color: var(--text);
   font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   justify-content: center;
   align-items: center;
   padding: 10px 14px;
   user-select: none;
+  touch-action: manipulation;
 }
 
 .app-shell {
@@ -218,6 +226,13 @@ body {
   height: 100%;
   display: block;
   cursor: crosshair;
+  touch-action: none;
+}
+
+/* MOBILE CAMERA BAR & DECK TABS (hidden on desktop) */
+.mobile-cam-bar,
+.mobile-deck-tabs {
+  display: none;
 }
 
 /* OVERLAYS */
@@ -789,5 +804,437 @@ kbd {
 @media (max-width: 980px) {
   .command-deck {
     grid-template-columns: 1fr;
+  }
+}
+
+/* =========================================================
+   MOBILE PORTRAIT & SMALL SCREENS (<= 760px)
+   ========================================================= */
+@media (max-width: 760px) {
+  body {
+    align-items: flex-start;
+    padding: max(6px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .app-shell {
+    gap: 6px;
+    min-height: calc(100dvh - 14px);
+  }
+
+  /* Compact 2-row Mobile HUD */
+  .hud-bar {
+    padding: 6px 8px;
+    gap: 6px;
+    border-radius: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "player ai"
+      "controls controls";
+  }
+
+  .hud-player {
+    grid-area: player;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hud-ai {
+    grid-area: ai;
+    gap: 5px;
+    justify-content: flex-end;
+  }
+
+  .hud-controls {
+    grid-area: controls;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .brand,
+  .eco-detail,
+  .ai-energy-pill {
+    display: none;
+  }
+
+  .stat-pill {
+    padding: 3px 6px;
+    gap: 4px;
+    border-radius: 7px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+  }
+
+  .stat-val {
+    font-size: 13px;
+  }
+
+  .stat-sub {
+    font-size: 10px;
+  }
+
+  .ctrl-btn,
+  .ctrl-select {
+    flex: 1;
+    padding: 5px 4px;
+    font-size: 11px;
+    min-height: 32px;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .ctrl-select {
+    flex: 1.5;
+  }
+
+  /* Taller arena in portrait so My Base / Enemy zoom fills cleanly with big hex pads! */
+  .arena-wrap {
+    aspect-ratio: 680 / 460;
+    border-radius: 10px;
+  }
+
+  .mobile-cam-bar {
+    display: flex;
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    gap: 4px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(9, 14, 26, 0.84);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    backdrop-filter: blur(4px);
+    z-index: 10;
+  }
+
+  .cam-btn {
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .cam-btn.active {
+    background: rgba(34, 211, 238, 0.24);
+    color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.5) inset;
+  }
+
+  /* Tabbed Mobile Deck Switcher */
+  .mobile-deck-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 6px;
+  }
+
+  .tab-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 9px;
+    padding: 9px 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    min-height: 40px;
+    cursor: pointer;
+  }
+
+  .tab-btn.active {
+    background: rgba(34, 211, 238, 0.16);
+    border-color: var(--cyan);
+    color: #ffffff;
+  }
+
+  .tab-quick-start {
+    border: none;
+    border-radius: 9px;
+    padding: 9px 13px;
+    min-height: 40px;
+    background: linear-gradient(135deg, #06b6d4, #6366f1);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .tab-quick-start:disabled {
+    background: #1e293b;
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+
+  /* Show only active mobile panel — zero vertical scrolling! */
+  .command-deck {
+    display: block;
+  }
+
+  .command-deck[data-mobile-tab="hopper"] .defense-panel {
+    display: none;
+  }
+
+  .command-deck[data-mobile-tab="defense"] .hopper-panel {
+    display: none;
+  }
+
+  .deck-panel {
+    padding: 9px 10px;
+    gap: 7px;
+    border-radius: 10px;
+  }
+
+  /* Hide desktop keyboard badges & long hints on touch mobile */
+  kbd,
+  .panel-hint,
+  .lane-label {
+    display: none;
+  }
+
+  .panel-header {
+    gap: 6px;
+  }
+
+  .lane-picker {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .lane-btn {
+    padding: 7px 6px;
+    font-size: 12px;
+    min-height: 36px;
+    text-align: center;
+  }
+
+  .hopper-bay {
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .hopper-slots {
+    gap: 5px;
+  }
+
+  .hopper-slot {
+    height: 46px;
+  }
+
+  .hopper-launch-wrap {
+    width: 100%;
+  }
+
+  .launch-btn {
+    flex-direction: row;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+
+  .tower-row,
+  .unit-row {
+    gap: 6px;
+  }
+
+  .card-btn {
+    padding: 9px 8px;
+    min-height: 54px;
+    justify-content: center;
+  }
+
+  .card-name {
+    font-size: 12px;
+  }
+
+  .card-cost {
+    font-size: 12px;
+  }
+
+  .card-meta {
+    font-size: 10px;
+  }
+
+  .inspector-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: 8px;
+  }
+
+  .inspector-actions {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px;
+  }
+
+  .upgrade-btn,
+  .sell-btn {
+    min-height: 38px;
+    font-size: 12px;
+  }
+
+  .modal-card {
+    padding: 18px 16px;
+    max-height: 86dvh;
+    overflow-y: auto;
+  }
+
+  .help-list {
+    font-size: 12px;
+  }
+}
+
+/* =========================================================
+   MOBILE LANDSCAPE (short viewport height <= 500px)
+   ========================================================= */
+@media (max-height: 500px) and (orientation: landscape) {
+  body {
+    padding: 4px 8px;
+    align-items: flex-start;
+  }
+
+  .app-shell {
+    gap: 4px;
+    max-width: 100%;
+  }
+
+  .hud-bar {
+    padding: 3px 8px;
+    gap: 6px;
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .hud-side {
+    gap: 5px;
+  }
+
+  .brand,
+  .eco-detail,
+  .ai-energy-pill,
+  .panel-hint,
+  .synergy-row,
+  kbd {
+    display: none;
+  }
+
+  .stat-pill {
+    padding: 2px 6px;
+    gap: 4px;
+  }
+
+  .stat-val {
+    font-size: 12px;
+  }
+
+  .stat-sub,
+  .stat-label {
+    font-size: 9.5px;
+  }
+
+  .ctrl-btn,
+  .ctrl-select {
+    padding: 3px 6px;
+    font-size: 10.5px;
+  }
+
+  .arena-wrap {
+    aspect-ratio: 1124 / 460;
+    height: 48dvh;
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  .mobile-cam-bar,
+  .mobile-deck-tabs {
+    display: none;
+  }
+
+  .command-deck {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 6px;
+  }
+
+  .command-deck .defense-panel,
+  .command-deck .hopper-panel {
+    display: flex;
+  }
+
+  .deck-panel {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+
+  .panel-title {
+    font-size: 10px;
+  }
+
+  .lane-btn {
+    padding: 2px 6px;
+    font-size: 10px;
+  }
+
+  .hopper-slot {
+    height: 30px;
+  }
+
+  .hopper-launch-wrap {
+    width: 122px;
+  }
+
+  .launch-btn {
+    padding: 3px 6px;
+  }
+
+  .launch-label {
+    font-size: 10.5px;
+  }
+
+  .launch-meta {
+    font-size: 9px;
+  }
+
+  .card-btn {
+    padding: 4px 6px;
+    min-height: 34px;
+    gap: 1px;
+  }
+
+  .card-name,
+  .card-cost {
+    font-size: 11px;
+  }
+
+  .card-meta {
+    font-size: 9px;
+  }
+
+  .inspector-bar {
+    min-height: 34px;
+    padding: 4px 7px;
+  }
+
+  .inspector-title,
+  .inspector-stats,
+  .inspector-empty {
+    font-size: 10px;
+  }
+
+  .upgrade-btn,
+  .sell-btn {
+    padding: 4px 7px;
+    font-size: 10px;
   }
 }

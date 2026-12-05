@@ -24,26 +24,109 @@ export class GameRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // Responsive camera state (desktop always uses full 1:1 view; mobile can zoom/pan!)
+    this.viewMode = 'full'; // 'full' | 'base' | 'enemy' | 'custom'
+    this.camX = 0; // left world X visible
+    this.camSpanW = CANVAS_W; // world width currently visible
+    this.targetCamX = 0;
+    this.targetSpanW = CANVAS_W;
     this.resize();
   }
 
   resize() {
-    this.canvas.width = CANVAS_W * this.dpr;
-    this.canvas.height = CANVAS_H * this.dpr;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      this.canvas.width = Math.round(rect.width * this.dpr);
+      this.canvas.height = Math.round(rect.height * this.dpr);
+    } else {
+      this.canvas.width = Math.round(CANVAS_W * this.dpr);
+      this.canvas.height = Math.round(CANVAS_H * this.dpr);
+    }
+    this.applyViewMode(this.viewMode, true);
+  }
+
+  setViewMode(mode) {
+    this.viewMode = mode;
+    this.applyViewMode(mode, false);
+  }
+
+  applyViewMode(mode, instant = false) {
+    const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
+    if (!isPortraitMobile || mode === 'full') {
+      this.targetSpanW = CANVAS_W;
+      this.targetCamX = 0;
+    } else if (mode === 'base') {
+      // Shows Your Core, all 14 of your pads, AND the Clash Frontier!
+      this.targetSpanW = 680;
+      this.targetCamX = 0;
+    } else if (mode === 'enemy') {
+      // Shows the Clash Frontier, Opponent pads, and AI Core!
+      this.targetSpanW = 680;
+      this.targetCamX = CANVAS_W - 680;
+    }
+    if (instant) {
+      this.camX = this.targetCamX;
+      this.camSpanW = this.targetSpanW;
+    }
+  }
+
+  panByClientDelta(deltaClientX) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || this.camSpanW >= CANVAS_W - 2) return;
+    const worldDelta = -(deltaClientX / rect.width) * this.camSpanW;
+    const maxCamX = Math.max(0, CANVAS_W - this.camSpanW);
+    this.targetCamX = Math.max(0, Math.min(maxCamX, this.targetCamX + worldDelta));
+    this.camX = this.targetCamX;
+    this.viewMode = 'custom';
+  }
+
+  getTransform() {
+    const cssW = this.canvas.width / this.dpr;
+    const cssH = this.canvas.height / this.dpr;
+    const scaleX = cssW / this.camSpanW;
+    const scaleY = cssH / CANVAS_H;
+    const scale = Math.min(scaleX, scaleY);
+    const drawnW = this.camSpanW * scale;
+    const drawnH = CANVAS_H * scale;
+    const offsetX = (cssW - drawnW) / 2;
+    const offsetY = (cssH - drawnH) / 2;
+    return { scale, offsetX, offsetY, cssW, cssH };
   }
 
   clientToWorld(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
+    const lx = clientX - rect.left;
+    const ly = clientY - rect.top;
+    const { scale, offsetX, offsetY } = this.getTransform();
     return {
-      x: ((clientX - rect.left) / rect.width) * CANVAS_W,
-      y: ((clientY - rect.top) / rect.height) * CANVAS_H,
+      x: this.camX + (lx - offsetX) / scale,
+      y: (ly - offsetY) / scale,
     };
   }
 
   render(engine) {
+    // Smoothly interpolate camera pan/zoom
+    this.camX += (this.targetCamX - this.camX) * 0.22;
+    this.camSpanW += (this.targetSpanW - this.camSpanW) * 0.22;
+
     const ctx = this.ctx;
+    const { scale, offsetX, offsetY, cssW, cssH } = this.getTransform();
+
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
+
+    // Clear full canvas backing
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, cssW, cssH);
+
+    // Clip to visible world viewport & apply camera transform
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(offsetX, offsetY, this.camSpanW * scale, CANVAS_H * scale);
+    ctx.clip();
+    ctx.translate(offsetX - this.camX * scale, offsetY);
+    ctx.scale(scale, scale);
 
     if (engine.screenShake > 0.2) {
       const sx = (Math.random() - 0.5) * engine.screenShake;
@@ -193,32 +276,34 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 12. Phase Transition Banner
+    ctx.restore(); // end world camera clip/transform
+
+    // 12. Phase Transition Banner (screen-centered so it never clips when zoomed on mobile!)
     if (engine.bannerTimer > 0 && engine.bannerText) {
       const alpha = Math.min(1, engine.bannerTimer * 1.4);
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.strokeStyle = engine.phase === 'battle' ? '#38bdf8' : '#fde047';
       ctx.lineWidth = 1.6;
-      const bw = 340;
-      const bh = 38;
-      const bx = MID_X - bw / 2;
-      const by = 14;
+      const bw = Math.min(320, cssW - 24);
+      const bh = 32;
+      const bx = (cssW - bw) / 2;
+      const by = 10;
       ctx.beginPath();
-      ctx.roundRect(bx, by, bw, bh, 10);
+      ctx.roundRect(bx, by, bw, bh, 9);
       ctx.fill();
       ctx.stroke();
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = '800 14px "Inter", system-ui, sans-serif';
+      ctx.font = `800 ${cssW < 450 ? 11.5 : 13.5}px "Inter", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(engine.bannerText, MID_X, by + bh / 2);
+      ctx.fillText(engine.bannerText, cssW / 2, by + bh / 2);
       ctx.restore();
     }
 
-    ctx.restore();
+    ctx.restore(); // end dpr scale
   }
 
   drawMidlineFrontier(ctx, engine) {

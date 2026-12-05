@@ -26,6 +26,14 @@ const elAiHp = document.getElementById('ai-hp');
 const elAiEnergy = document.getElementById('ai-energy');
 const elAiHopperCount = document.getElementById('ai-hopper-count');
 
+const elArenaWrap = document.getElementById('arena-wrap');
+const elMobileCamBar = document.getElementById('mobile-cam-bar');
+const elMobileDeckTabs = document.getElementById('mobile-deck-tabs');
+const elTabBtnHopper = document.getElementById('tab-btn-hopper');
+const elTabBtnDefense = document.getElementById('tab-btn-defense');
+const elBtnMobileStart = document.getElementById('btn-mobile-start');
+const elCommandDeck = document.getElementById('command-deck');
+
 const elTowerButtons = document.getElementById('tower-buttons');
 const elTowerInspector = document.getElementById('tower-inspector');
 const elHopperPanel = document.getElementById('hopper-panel');
@@ -123,10 +131,66 @@ elBtnStartRound.addEventListener('click', () => {
   syncUI();
 });
 
+elBtnMobileStart.addEventListener('click', () => {
+  engine.startBattleRound();
+  syncUI();
+});
+
 elBtnUpgradeHopper.addEventListener('click', () => {
   engine.upgradeHopperTier('player');
   syncUI();
 });
+
+// Mobile Camera View Switcher (My Base | Full Map | Enemy)
+function updateCamButtons() {
+  elMobileCamBar.querySelectorAll('.cam-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === renderer.viewMode);
+  });
+}
+
+elMobileCamBar.querySelectorAll('.cam-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    renderer.setViewMode(btn.dataset.view);
+    updateCamButtons();
+  });
+});
+
+// Mobile Tabbed Command Deck Switcher (Hopper | Towers)
+let activeMobileTab = 'hopper';
+let lastSyncedPhase = engine.phase;
+
+function setMobileTab(tab) {
+  activeMobileTab = tab;
+  elCommandDeck.dataset.mobileTab = tab;
+  elTabBtnHopper.classList.toggle('active', tab === 'hopper');
+  elTabBtnDefense.classList.toggle('active', tab === 'defense');
+}
+
+elTabBtnHopper.addEventListener('click', () => setMobileTab('hopper'));
+elTabBtnDefense.addEventListener('click', () => setMobileTab('defense'));
+
+// Responsive Canvas Sizing + Smart Portrait Default ('base' for large tappable pads)
+function handleViewportResize() {
+  const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
+  if (isPortraitMobile && renderer.viewMode === 'full' && !handleViewportResize.userPicked) {
+    renderer.viewMode = 'base';
+  } else if (!isPortraitMobile) {
+    renderer.viewMode = 'full';
+  }
+  renderer.resize();
+  updateCamButtons();
+}
+handleViewportResize.userPicked = false;
+
+elMobileCamBar.addEventListener('click', () => {
+  handleViewportResize.userPicked = true;
+});
+
+window.addEventListener('resize', handleViewportResize);
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => renderer.resize()).observe(elArenaWrap);
+}
+handleViewportResize();
 
 elDifficulty.addEventListener('change', () => {
   restartGame();
@@ -171,41 +235,33 @@ function restartGame() {
   elGameOverOverlay.classList.add('hidden');
   lastHopperKey = '';
   lastInspectorKey = '';
+  lastSyncedPhase = engine.phase;
   shownGameOver = false;
+  if (window.innerWidth <= 760) {
+    setMobileTab('hopper');
+  }
   syncUI();
 }
 
 elBtnReset.addEventListener('click', restartGame);
 elBtnPlayAgain.addEventListener('click', restartGame);
 
-// Canvas interactions: hover/click Player pads (left half) OR click Midline path badges during Prep
-canvas.addEventListener('mousemove', (e) => {
-  const pos = renderer.clientToWorld(e.clientX, e.clientY);
-  let foundPad = null;
-  if (pos.x <= MID_X) {
-    for (const pad of engine.sides.player.pads) {
-      if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
-        foundPad = pad.id;
-        break;
-      }
-    }
-  }
-  engine.hoverPadId = foundPad;
-});
+// Unified Mouse + Touch Pointer interactions (drag to pan when zoomed, generous touch tap radius!)
+let activePointerId = null;
+let pointerStartX = 0;
+let pointerStartY = 0;
+let pointerLastX = 0;
+let pointerDragged = false;
 
-canvas.addEventListener('mouseleave', () => {
-  engine.hoverPadId = null;
-});
-
-canvas.addEventListener('click', (e) => {
+function handleBoardTap(clientX, clientY, isTouch) {
   if (engine.winner) return;
-  const pos = renderer.clientToWorld(e.clientX, e.clientY);
+  const pos = renderer.clientToWorld(clientX, clientY);
 
   // Clicking Midline North/Center/South badges picks path during Prep
-  if (!engine.isHopperLocked() && Math.abs(pos.x - MID_X) <= 48) {
+  if (!engine.isHopperLocked() && Math.abs(pos.x - MID_X) <= 52) {
     const laneYs = [90, 230, 372];
     for (let i = 0; i < 3; i++) {
-      if (Math.abs(pos.y - laneYs[i]) <= 18) {
+      if (Math.abs(pos.y - laneYs[i]) <= (isTouch ? 26 : 18)) {
         engine.selectedTargetLane = i;
         syncUI();
         return;
@@ -213,22 +269,90 @@ canvas.addEventListener('click', (e) => {
     }
   }
 
-  // Clicking on Player territory (works anytime — Prep AND Battle!)
-  if (pos.x <= MID_X) {
+  // Clicking/Tapping on Player territory — pick closest pad within generous touch radius!
+  if (pos.x <= MID_X + 20) {
+    const hitRadius = isTouch ? 32 : 22;
+    let closestPad = null;
+    let closestDist = hitRadius;
     for (const pad of engine.sides.player.pads) {
-      if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 21) {
-        if (pad.towerId !== null) {
-          engine.selectedTowerId = pad.towerId;
-        } else if (engine.selectedBuildTower) {
-          engine.placeTower('player', pad.id, engine.selectedBuildTower);
-        }
-        syncUI();
-        return;
+      const d = Math.hypot(pos.x - pad.wx, pos.y - pad.wy);
+      if (d <= closestDist) {
+        closestDist = d;
+        closestPad = pad;
       }
+    }
+    if (closestPad) {
+      if (closestPad.towerId !== null) {
+        engine.selectedTowerId = closestPad.towerId;
+        if (window.innerWidth <= 760) setMobileTab('defense');
+      } else if (engine.selectedBuildTower) {
+        engine.placeTower('player', closestPad.id, engine.selectedBuildTower);
+      }
+      syncUI();
+      return;
     }
     engine.selectedTowerId = null;
     syncUI();
   }
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  activePointerId = e.pointerId;
+  pointerStartX = e.clientX;
+  pointerStartY = e.clientY;
+  pointerLastX = e.clientX;
+  pointerDragged = false;
+  if (canvas.setPointerCapture) {
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+  }
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (activePointerId === e.pointerId && e.pointerType === 'touch') {
+    const dxTotal = e.clientX - pointerStartX;
+    const dyTotal = e.clientY - pointerStartY;
+    if (Math.hypot(dxTotal, dyTotal) > 9) {
+      pointerDragged = true;
+    }
+    if (pointerDragged) {
+      renderer.panByClientDelta(e.clientX - pointerLastX);
+      updateCamButtons();
+    }
+    pointerLastX = e.clientX;
+    return;
+  }
+
+  // Desktop mouse hover preview
+  if (e.pointerType !== 'touch') {
+    const pos = renderer.clientToWorld(e.clientX, e.clientY);
+    let foundPad = null;
+    if (pos.x <= MID_X) {
+      for (const pad of engine.sides.player.pads) {
+        if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
+          foundPad = pad.id;
+          break;
+        }
+      }
+    }
+    engine.hoverPadId = foundPad;
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  if (activePointerId !== e.pointerId) return;
+  activePointerId = null;
+  if (!pointerDragged) {
+    handleBoardTap(e.clientX, e.clientY, e.pointerType === 'touch');
+  }
+});
+
+canvas.addEventListener('pointercancel', () => {
+  activePointerId = null;
+  pointerDragged = false;
+});
+
+canvas.addEventListener('mouseleave', () => {
+  engine.hoverPadId = null;
 });
 
 // Keyboard shortcuts
@@ -339,6 +463,33 @@ function syncUI() {
     btn.disabled = locked;
     btn.classList.toggle('active', Number(btn.dataset.lane) === engine.selectedTargetLane);
   });
+
+  // Mobile Deck Tab Labels & Smart Phase Auto-Switch
+  elTabBtnHopper.textContent = locked
+    ? `Hopper 🔒`
+    : `Hopper (${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots})`;
+  elTabBtnDefense.textContent = `Towers (${p.towers.length})`;
+  if (engine.phase === 'prep') {
+    elBtnMobileStart.disabled = false;
+    elBtnMobileStart.textContent = `Start R${engine.round}`;
+  } else if (engine.phase === 'battle') {
+    elBtnMobileStart.disabled = true;
+    elBtnMobileStart.textContent = `Battle R${engine.round}`;
+  } else {
+    elBtnMobileStart.disabled = true;
+    elBtnMobileStart.textContent = `Clear!`;
+  }
+
+  if (engine.phase !== lastSyncedPhase) {
+    lastSyncedPhase = engine.phase;
+    if (window.innerWidth <= 760) {
+      if (engine.phase === 'battle') {
+        setMobileTab('defense'); // Hopper is locked — show Towers so player can defend live!
+      } else if (engine.phase === 'prep') {
+        setMobileTab('hopper'); // Next round open — show Hopper ready to load!
+      }
+    }
+  }
 
   // Start Round Button & Prep Timer
   if (engine.phase === 'prep') {

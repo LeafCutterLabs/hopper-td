@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Hopper TD — Round-Based Two-Way Tower Defense</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -58,8 +60,15 @@
     </header>
 
     <!-- MAIN ARENA -->
-    <main class="arena-wrap">
+    <main class="arena-wrap" id="arena-wrap">
       <canvas id="game-canvas"></canvas>
+
+      <!-- Mobile Camera View Switcher (visible on portrait phones) -->
+      <div class="mobile-cam-bar" id="mobile-cam-bar">
+        <button class="cam-btn active" data-view="base">My Base</button>
+        <button class="cam-btn" data-view="full">Full Map</button>
+        <button class="cam-btn" data-view="enemy">Enemy</button>
+      </div>
 
       <!-- Victory / Defeat Overlay -->
       <div id="gameover-overlay" class="overlay hidden">
@@ -91,8 +100,15 @@
       </div>
     </main>
 
+    <!-- MOBILE DECK TABS (visible on narrow screens <= 760px) -->
+    <nav class="mobile-deck-tabs" id="mobile-deck-tabs">
+      <button class="tab-btn active" data-tab="hopper" id="tab-btn-hopper">Hopper (0/6)</button>
+      <button class="tab-btn" data-tab="defense" id="tab-btn-defense">Towers</button>
+      <button class="tab-quick-start" id="btn-mobile-start">Start R1</button>
+    </nav>
+
     <!-- BOTTOM COMMAND DECK -->
-    <section class="command-deck">
+    <section class="command-deck" id="command-deck" data-mobile-tab="hopper">
       <!-- LEFT: DEFENSE TOWERS & INSPECTOR (ALWAYS ACTIVE!) -->
       <div class="deck-panel defense-panel">
         <div class="panel-header">
