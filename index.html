@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -82,16 +82,17 @@
         </div>
       </div>
 
-      <!-- RIGHT: STEP SEQUENCER HOPPER -->
+      <!-- RIGHT: STEP SEQUENCER HOPPER (all toolbar items locked 1-to-1 to the 6 step columns!) -->
       <div class="deck-panel hopper-panel" id="hopper-panel">
-        <div class="seq-toolbar">
+        <div class="seq-toolbar" id="seq-toolbar">
+          <div class="seq-toolbar-spacer"></div>
           <div class="unit-palette" id="unit-palette"></div>
-          <div class="seq-actions">
-            <div class="slot-group" id="slot-group">
-              <span id="hopper-count-badge" class="slot-count">0/3</span>
-              <button id="btn-upgrade-slots" class="slot-up-btn" title="Upgrade Hopper Slots (Lv 1 → 5)">+2·40⚡</button>
-            </div>
-            <button id="btn-clear-hopper" class="icon-mini-btn" title="Clear Hopper" disabled>↺</button>
+          <div class="slot-group" id="slot-group">
+            <span id="hopper-count-badge" class="slot-count">0/3</span>
+            <button id="btn-upgrade-slots" class="slot-up-btn" title="Upgrade Hopper Slots (Lv 1 → 5)">+2·40⚡</button>
+          </div>
+          <button id="btn-clear-hopper" class="icon-mini-btn" title="Clear Hopper" disabled>↺</button>
+          <div class="play-col">
             <button id="btn-start-wave" class="play-btn" title="Start Wave (Space)">▶</button>
             <button id="btn-close-ls-hopper" class="ls-close-btn" title="Close">✕</button>
           </div>
@@ -103,6 +104,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=12"></script>
+  <script type="module" src="src/main.js?v=13"></script>
 </body>
 </html>

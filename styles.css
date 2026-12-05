@@ -322,25 +322,25 @@ body {
   border-color: rgba(245, 158, 11, 0.45);
 }
 
-/* GEOMETRIC SHAPE ICONS (wider, chunkier silhouettes without adding vertical height!) */
+/* GEOMETRIC SHAPE ICONS */
 .shape-icon {
   display: inline-block;
-  width: 20px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
 }
 
 .shape-lg {
-  width: 28px;
-  height: 16px;
+  width: 19px;
+  height: 17px;
 }
 
 .shape-tower {
-  width: 28px;
-  height: 28px;
+  width: 58px;
+  height: 58px;
 }
 
-.shape-square { border-radius: 3px; }
+.shape-square { border-radius: 5px; }
 .shape-octagon { clip-path: polygon(28% 0%, 72% 0%, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0% 72%, 0% 28%); }
 .shape-triangle { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
 .shape-diamond { clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%); }
@@ -360,7 +360,7 @@ body {
   border: 1.5px solid var(--border);
   border-radius: 10px;
   height: 100%;
-  min-height: 72px;
+  min-height: 76px;
   padding: 8px 10px;
   color: var(--text);
   cursor: pointer;
@@ -368,7 +368,7 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 9px;
   transition: border-color 0.14s, background 0.14s, opacity 0.14s, transform 0.08s;
 }
 
@@ -472,23 +472,28 @@ body {
 }
 
 /* =========================================================
-   TIME-STEP SEQUENCER HOPPER (3 Color Lanes x 6 Beats)
+   STEP SEQUENCER TOOLBAR — EXACT 1-TO-1 ALIGNMENT WITH 6 STEP COLUMNS!
+   Col 1: Striker | Col 2: Breaker | Col 3: Bulwark | Col 4: Slots | Col 5: Clear | Col 6: Play
    ========================================================= */
 .seq-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: 12px repeat(6, 1fr);
+  gap: 5px;
+  align-items: stretch;
 }
 
+.seq-toolbar-spacer {
+  width: 12px;
+}
+
+/* display: contents places the 3 .unit-group items directly into Columns 1, 2, and 3! */
 .unit-palette {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  display: contents;
 }
 
 .unit-group {
+  width: 100%;
+  min-width: 0;
   display: flex;
   align-items: stretch;
   border-radius: 8px;
@@ -505,17 +510,22 @@ body {
 
 .unit-pill {
   flex: 1 1 auto;
+  min-width: 0;
   background: transparent;
   border: none;
   height: 32px;
-  padding: 0 10px;
+  padding: 0 5px;
   color: var(--text);
   cursor: grab;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 4px;
   transition: background 0.14s, opacity 0.14s;
+}
+
+.unit-pill .chip-cost {
+  font-size: 11.5px;
 }
 
 .unit-pill:hover:not(:disabled) {
@@ -581,28 +591,16 @@ body {
   background: rgba(250, 204, 21, 0.14);
 }
 
-.rps-mini {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--muted);
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-
-.seq-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .slot-group {
-  display: inline-flex;
+  width: 100%;
+  min-width: 0;
+  display: flex;
   align-items: stretch;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(56, 189, 248, 0.42);
   background: rgba(56, 189, 248, 0.14);
-  height: 30px;
+  height: 32px;
 }
 
 .hopper-panel.locked .slot-group {
@@ -611,9 +609,11 @@ body {
 }
 
 .slot-count {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
-  padding: 0 7px;
+  justify-content: center;
+  padding: 0 4px;
   font-size: 11px;
   font-weight: 800;
   color: var(--cyan);
@@ -630,8 +630,8 @@ body {
   border-left: 1px solid rgba(56, 189, 248, 0.38);
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.38), rgba(56, 189, 248, 0.45));
   color: #e0f2fe;
-  padding: 0 7px;
-  font-size: 10.5px;
+  padding: 0 6px;
+  font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -656,34 +656,14 @@ body {
   background: rgba(56, 189, 248, 0.16);
 }
 
-.tier-btn {
-  background: linear-gradient(135deg, rgba(202, 138, 4, 0.28), rgba(245, 158, 11, 0.34));
-  border: 1px solid rgba(250, 204, 21, 0.55);
-  color: var(--gold);
-  border-radius: 7px;
-  height: 30px;
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.tier-btn:disabled {
-  background: rgba(30, 41, 59, 0.7);
-  border-color: rgba(148, 163, 184, 0.25);
-  color: #64748b;
-  cursor: not-allowed;
-}
-
 .icon-mini-btn {
+  width: 100%;
   background: rgba(244, 63, 94, 0.14);
   border: 1px solid rgba(244, 63, 94, 0.38);
   color: #fda4af;
-  border-radius: 7px;
-  width: 30px;
-  height: 30px;
-  font-size: 14px;
+  border-radius: 8px;
+  height: 32px;
+  font-size: 15px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -696,16 +676,22 @@ body {
   cursor: not-allowed;
 }
 
+.play-col {
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
 .play-btn {
+  flex: 1 1 auto;
   border: none;
   border-radius: 8px;
   background: linear-gradient(135deg, #06b6d4, #6366f1);
   color: #ffffff;
   font-weight: 900;
-  font-size: 14px;
+  font-size: 15px;
   height: 32px;
-  min-width: 52px;
-  padding: 0 14px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -925,24 +911,19 @@ body {
     display: none;
   }
 
-  .rps-mini {
-    display: none;
-  }
-
+  /* Portrait Mobile: snaps cleanly to the exact 6 step columns (2-step spans per unit, 2-step slots, 1-step clear, 3-step play!) */
   .seq-toolbar {
-    flex-wrap: wrap;
+    grid-template-columns: 12px repeat(6, 1fr);
     gap: 5px;
   }
 
-  .unit-palette {
-    flex: 1 1 auto;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
+  .seq-toolbar-spacer {
+    grid-column: 1;
+    grid-row: 1 / span 2;
   }
 
   .unit-group {
-    width: 100%;
+    grid-column: span 2;
     flex-direction: column;
   }
 
@@ -961,13 +942,21 @@ body {
     font-size: 10px;
   }
 
-  .seq-actions {
-    width: 100%;
-    justify-content: space-between;
+  .slot-group {
+    grid-column: 2 / span 2;
+    height: 34px;
+  }
+
+  .icon-mini-btn {
+    grid-column: 4 / span 1;
+    height: 34px;
+  }
+
+  .play-col {
+    grid-column: 5 / span 3;
   }
 
   .play-btn {
-    flex: 1;
     height: 34px;
   }
 
@@ -976,11 +965,13 @@ body {
   }
 
   .tower-chip {
-    height: 48px;
+    min-height: 76px;
+    height: 76px;
   }
 
-  .inspector-bar {
-    min-height: 48px;
+  .tower-chip .shape-tower {
+    width: 38px;
+    height: 38px;
   }
 }
 
@@ -1056,8 +1047,8 @@ body {
   }
 
   .tower-chip .shape-tower {
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
   }
 
   .tower-chip .chip-cost {

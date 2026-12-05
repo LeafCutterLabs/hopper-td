@@ -5,10 +5,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=12';
-import { GameEngine } from './game.js?v=12';
-import { GameRenderer } from './renderer.js?v=12';
-import { sfx } from './audio.js?v=12';
+} from './config.js?v=13';
+import { GameEngine } from './game.js?v=13';
+import { GameRenderer } from './renderer.js?v=13';
+import { sfx } from './audio.js?v=13';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
