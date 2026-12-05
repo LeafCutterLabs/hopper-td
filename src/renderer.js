@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=18';
+} from './config.js?v=19';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -603,21 +603,21 @@ export class GameRenderer {
     const padEdge = Math.ceil(ph / 2) + 4;
     const radius = Math.round(ph / 2);
 
-    // UP pill: Upgrade (gold = cost; always strictly above tower)
-    const upText = next ? `⬆ ${next.upgradeCost}` : '★ MAX';
-    const upW = isMobile ? (next ? 82 : 74) : (next ? 52 : 48);
+    // UP pill: Upgrade (yellow = upgrade cost with minus sign; always strictly above tower)
+    const upText = next ? `-${next.upgradeCost}` : '★ MAX';
+    const upW = isMobile ? (next ? 76 : 74) : (next ? 48 : 48);
     const upCenterY = Math.max(padEdge, tower.y - offset);
     const upX = Math.max(4, Math.min(CANVAS_W - upW - 4, tower.x - upW / 2));
     const upY = upCenterY - ph / 2;
 
     ctx.save();
     drawRoundRect(ctx, upX, upY, upW, ph, radius);
-    ctx.fillStyle = canAfford ? 'rgba(245, 158, 11, 0.96)' : 'rgba(15, 23, 42, 0.94)';
+    ctx.fillStyle = canAfford ? '#eab308' : '#1e293b';
     ctx.strokeStyle = canAfford
       ? '#fef08a'
       : next
-        ? 'rgba(251, 113, 133, 0.72)'
-        : 'rgba(148, 163, 184, 0.5)';
+        ? 'rgba(250, 204, 21, 0.38)'
+        : 'rgba(148, 163, 184, 0.45)';
     ctx.lineWidth = isMobile ? 2 : 1.5;
     ctx.fill();
     ctx.stroke();
@@ -625,22 +625,22 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(upX + upW / 2, upCenterY + 0.5);
     if (this.mirrorX) ctx.scale(-1, 1);
-    ctx.fillStyle = canAfford ? '#090e1a' : next ? '#fda4af' : '#cbd5e1';
+    ctx.fillStyle = canAfford ? '#090e1a' : next ? '#94a3b8' : '#cbd5e1';
     ctx.font = `800 ${isMobile ? 14 : 11}px "Inter", system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(upText, 0, 0);
     ctx.restore();
 
-    // DOWN pill: Sell (always strictly below tower)
-    const downText = `⬇ +${refund}`;
-    const downW = isMobile ? 82 : 52;
+    // DOWN pill: Sell (red = sell refund with plus sign; always strictly below tower)
+    const downText = `+${refund}`;
+    const downW = isMobile ? 76 : 48;
     const downCenterY = Math.min(CANVAS_H - padEdge, tower.y + offset);
     const downX = Math.max(4, Math.min(CANVAS_W - downW - 4, tower.x - downW / 2));
     const downY = downCenterY - ph / 2;
 
     drawRoundRect(ctx, downX, downY, downW, ph, radius);
-    ctx.fillStyle = 'rgba(159, 18, 57, 0.94)';
+    ctx.fillStyle = '#be123c';
     ctx.strokeStyle = '#fda4af';
     ctx.lineWidth = isMobile ? 2 : 1.4;
     ctx.fill();

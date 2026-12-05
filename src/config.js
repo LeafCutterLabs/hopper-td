@@ -6,9 +6,9 @@ export const GAME_CONFIG = {
   roundTowerEcoMult: 4.0, // Between-round payout multiplier on tower generators
   battleTowerBuildSec: 2.0, // Mid-round tower boot-up delay (Prep towers start ready!)
   prepDurationSec: 15,
-  hopperMaxSlots: 3, // Base Lv 1 slot cap (scales up to 12 at Lv 5!)
-  hopperBeats: 6,
-  beatIntervalSec: 0.72,
+  hopperMaxSlots: 3, // Base Lv 1 slot cap (scales up to 11 at Lv 5!)
+  hopperBeats: 8,
+  beatIntervalSec: 0.6,
   hopperSpawnIntervalSec: 0.6,
   sellRefundRatio: 0.7,
   clashRange: 22,
@@ -159,7 +159,7 @@ export const TOWERS = {
     shape: 'square',
     cost: 44,
     range: 108,
-    damage: 11.8,
+    damage: 12.2,
     fireRate: 2.1,
     projectileSpeed: 430,
     splash: 0,
@@ -167,7 +167,7 @@ export const TOWERS = {
     armorPierce: 0,
     levels: [
       { level: 1, upgradeCost: 0, dmgMult: 1.0, rateMult: 1.0, rangeAdd: 0, genPerSec: 1.0, killBonus: 0.0 },
-      { level: 2, upgradeCost: 48, dmgMult: 1.38, rateMult: 1.14, rangeAdd: 10, genPerSec: 3.4, killBonus: 0.4 },
+      { level: 2, upgradeCost: 48, dmgMult: 1.38, rateMult: 1.14, rangeAdd: 10, genPerSec: 3.7, killBonus: 0.4 },
       { level: 3, upgradeCost: 84, dmgMult: 1.76, rateMult: 1.26, rangeAdd: 18, genPerSec: 6.6, killBonus: 0.8 },
     ],
   },
@@ -236,10 +236,10 @@ export const UNITS = {
     losesTo: 'bulwark',
     shape: 'triangle',
     color: '#38bdf8',
-    cost: 24,
-    hp: 112,
-    speed: 90,
-    clashDmg: 25,
+    cost: 22,
+    hp: 122,
+    speed: 98,
+    clashDmg: 26,
     armor: 0.05,
     bounty: 9,
     incomeBonus: 0.55,
@@ -282,10 +282,10 @@ export const UNITS = {
     shape: 'hexagon',
     color: '#fb923c',
     cost: 34,
-    hp: 130,
-    speed: 52,
-    clashDmg: 23,
-    armor: 0.24,
+    hp: 144,
+    speed: 55,
+    clashDmg: 24,
+    armor: 0.26,
     bounty: 13,
     incomeBonus: 0.82,
     coreDamage: 3,
@@ -316,7 +316,7 @@ export const DIFFICULTIES = {
     id: 'normal',
     label: 'Normal',
     aiThinkInterval: 1.4,
-    aiIncomeMult: 0.96,
+    aiIncomeMult: 0.98,
     aiPrepBudgetRatio: 0.62,
     aiCounterChance: 0.48,
   },
@@ -345,17 +345,17 @@ export function evaluateHopperSynergies(queue) {
     });
   }
 
-  // Focused Blitz: 4+ units committed to the SAME path
+  // Focused Blitz: 3+ units committed to the SAME path (active from Round 1!)
   const laneCounts = [0, 0, 0];
   for (const q of queue) laneCounts[q.lane]++;
-  if (Math.max(...laneCounts) >= 4) {
+  if (Math.max(...laneCounts) >= 3) {
     bonuses.push({
       id: 'blitz',
       name: 'Focused Blitz',
-      desc: '+24% HP, +18% clash, +14% spd',
-      speedMult: 1.14,
-      hpMult: 1.24,
-      clashMult: 1.18,
+      desc: '+32% HP, +20% clash, +16% spd',
+      speedMult: 1.16,
+      hpMult: 1.32,
+      clashMult: 1.2,
     });
   }
 
@@ -364,10 +364,10 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'triad',
       name: 'RPS Triad',
-      desc: '+18% clash dmg',
+      desc: '+14% clash dmg',
       speedMult: 1.0,
       hpMult: 1.0,
-      clashMult: 1.18,
+      clashMult: 1.14,
     });
   }
 
@@ -376,10 +376,10 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'trident',
       name: '3-Path Split',
-      desc: '+36% HP, +15% spd, +25% clash',
-      speedMult: 1.15,
-      hpMult: 1.36,
-      clashMult: 1.25,
+      desc: '+10% HP, +6% spd, +8% clash',
+      speedMult: 1.06,
+      hpMult: 1.1,
+      clashMult: 1.08,
     });
   }
 
@@ -402,10 +402,10 @@ export function evaluateHopperSynergies(queue) {
     bonuses.push({
       id: 'formation',
       name: 'Formation',
-      desc: '+14% HP (tank lead)',
+      desc: '+18% HP, +10% clash (tank lead)',
       speedMult: 1.0,
-      hpMult: 1.14,
-      clashMult: 1.0,
+      hpMult: 1.18,
+      clashMult: 1.1,
     });
   }
 

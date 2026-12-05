@@ -51,9 +51,9 @@ class SoundEngine {
     this.playTone({ freq: 340, endFreq: 460, duration: 0.06, type: 'square', gain: 0.04 });
   }
 
-  // Musical step-sequencer beat clock pulse (subtle kick on 0/3, crisp tick on off-beats)
+  // Musical step-sequencer beat clock pulse (subtle kick on 0/4 in 8-step bar, crisp tick on off-beats)
   seqBeatPulse(beatIndex, hasUnits = false) {
-    const isDownbeat = beatIndex % 3 === 0;
+    const isDownbeat = beatIndex % 4 === 0;
     if (isDownbeat) {
       this.playTone({
         freq: hasUnits ? 135 : 110,

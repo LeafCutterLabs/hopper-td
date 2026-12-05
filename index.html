@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>Hopper TD</title>
-  <link rel="stylesheet" href="styles.css?v=18" />
+  <link rel="stylesheet" href="styles.css?v=19" />
 </head>
 <body>
   <div class="app-shell">
@@ -100,10 +100,10 @@
         <div class="modal-card help-card">
           <div class="modal-badge">HOW TO PLAY</div>
           <ul class="help-list">
-            <li><strong>Time-Step Hopper:</strong> Pick or drag a shape (<span style="color:#38bdf8">▲</span> <span style="color:#e879f9">◆</span> <span style="color:#fb923c">⬡</span>) onto the 3 colored lane tracks across beats <code>1–6</code>. Drag placed chips to reorder, tap to remove, then press <strong>▶</strong> to launch!</li>
+            <li><strong>Time-Step Hopper:</strong> Pick or drag a shape (<span style="color:#38bdf8">▲</span> <span style="color:#e879f9">◆</span> <span style="color:#fb923c">⬡</span>) onto the 3 colored lane tracks across beats <code>1–8</code>. Drag placed chips to reorder, tap to remove, then press <strong>▶</strong> to launch!</li>
             <li><strong>RPS Clashes:</strong> <strong style="color:#38bdf8">▲</strong> beats <strong style="color:#e879f9">◆</strong> · <strong style="color:#e879f9">◆</strong> beats <strong style="color:#fb923c">⬡</strong> (+EMP) · <strong style="color:#fb923c">⬡</strong> beats <strong style="color:#38bdf8">▲</strong>.</li>
-            <li><strong>Towers (Anytime):</strong> Tap a tower (<span style="color:#22d3ee">■</span> Rapid · <span style="color:#f59e0b">⬣</span> Splash · <span style="color:#c084fc">▲</span> Slow/Pierce) then tap any hex pad on your side. Tap a built tower to pop its on-map controls: <strong>⬆ Up to upgrade</strong>, <strong>⬇ Down to sell</strong>!</li>
-            <li><strong>Upgrades:</strong> Gold numbers show cost. Tap the gold <strong>⬆</strong> cap beside <span style="color:#38bdf8">▲</span>, <span style="color:#e879f9">◆</span>, or <span style="color:#fb923c">⬡</span> to upgrade individual unit tiers (I → IV), or tap the gold <strong>⬆</strong> beside your slot counter to add +2 Hopper slots per level (<strong>3 → 5 → 7 → 9 → 11</strong>)!</li>
+            <li><strong>Towers (Anytime):</strong> Tap a tower (<span style="color:#22d3ee">■</span> Rapid · <span style="color:#f59e0b">⬣</span> Splash · <span style="color:#c084fc">▲</span> Slow/Pierce) then tap any hex pad on your side. Tap a built tower to pop its on-map controls: <strong style="color:#fde047">yellow (-cost) to upgrade</strong>, <strong style="color:#fb7185">red (+refund) to sell</strong>!</li>
+            <li><strong>Upgrades:</strong> Yellow <strong>-cost</strong> buttons upgrade individual unit tiers (<span style="color:#38bdf8">▲</span> <span style="color:#e879f9">◆</span> <span style="color:#fb923c">⬡</span> I → IV) or add +2 Hopper slots per level (<strong>3 → 5 → 7 → 9 → 11</strong>)!</li>
           </ul>
           <button id="btn-close-help" class="primary-btn">▶ Got It</button>
         </div>
@@ -137,7 +137,7 @@
           <div class="unit-palette" id="unit-palette"></div>
           <div class="slot-group" id="slot-group">
             <span id="hopper-count-badge" class="slot-count">0/3</span>
-            <button id="btn-upgrade-slots" class="slot-up-btn" title="Upgrade Hopper Slots (+2)">⬆40</button>
+            <button id="btn-upgrade-slots" class="slot-up-btn" title="Upgrade Hopper Slots (+2)">-40</button>
           </div>
           <button id="btn-clear-hopper" class="icon-mini-btn" title="Clear Hopper" disabled>↺</button>
           <div class="play-col">
@@ -146,12 +146,12 @@
           </div>
         </div>
 
-        <!-- 3 Lanes (Color-Coded) x 6 Time Intervals -->
+        <!-- 3 Lanes (Color-Coded) x 8 Time Intervals -->
         <div class="seq-grid" id="seq-grid"></div>
       </div>
     </section>
   </div>
 
-  <script type="module" src="src/main.js?v=18"></script>
+  <script type="module" src="src/main.js?v=19"></script>
 </body>
 </html>

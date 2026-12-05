@@ -68,18 +68,33 @@ function upgradeBestTower(engine, side, preferLane = -1) {
   return false;
 }
 
-function maybeUpgradeHopper(engine, side, surplusRequired = 75) {
+function maybeUpgradeSlots(engine, side, surplusRequired = 55) {
   const s = engine.sides[side];
-  const info = engine.getHopperTierInfo(side);
+  const info = engine.getHopperSlotInfo(side);
   if (info.next && s.energy >= info.next.upgradeCost + surplusRequired) {
-    return engine.upgradeHopperTier(side);
+    return engine.upgradeHopperSlots(side);
   }
   return false;
 }
 
-// 6 Distinct Player Playstyles
+function maybeUpgradeUnit(engine, side, preferredUnits = ['striker', 'breaker', 'bulwark'], surplusRequired = 75) {
+  const s = engine.sides[side];
+  // Pick the lowest-tier unit among preferredUnits
+  const sorted = [...preferredUnits].sort(
+    (a, b) => (s.unitTiers[a] || 1) - (s.unitTiers[b] || 1)
+  );
+  for (const unitId of sorted) {
+    const info = engine.getUnitTierInfo(side, unitId);
+    if (info.next && s.energy >= info.next.upgradeCost + surplusRequired) {
+      return engine.upgradeUnitTier(side, unitId);
+    }
+  }
+  return false;
+}
+
+// 6 Distinct Player Playstyles (using 8-step sequencer, Slot Lv 1-5 upgrades, and Unit Tier I-IV!)
 const PLAYSTYLES = {
-  // 1. Early All-In Aggro Rush: packs Hopper heavily every round, minimal defense
+  // 1. Early All-In Aggro Rush: upgrades slots early, packs Hopper heavily every round, specializes in Striker/Breaker
   rush: {
     name: 'Early Rush',
     prep(engine, side) {
@@ -90,17 +105,19 @@ const PLAYSTYLES = {
       const weakLanes = [0, 1, 2].filter((l) => oppDef[l] <= minD);
       const focusLane = weakLanes.includes(1) ? 1 : weakLanes[Math.floor(Math.random() * weakLanes.length)];
 
-      if (engine.round >= 3) maybeUpgradeHopper(engine, side, 75);
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 45);
+      if (engine.round >= 3) maybeUpgradeUnit(engine, side, ['striker', 'breaker'], 65);
 
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
       const reserve = engine.round <= 2 ? 0 : 25;
-      while (s.hopper.length < GAME_CONFIG.hopperMaxSlots && s.energy - reserve >= UNITS.striker.cost) {
+      while (s.hopper.length < maxSlots && s.energy - reserve >= UNITS.striker.cost) {
         const pick =
           s.hopper.length === 0 && s.energy >= UNITS.bulwark.cost && engine.round >= 2
             ? 'bulwark'
             : Math.random() < 0.65
               ? 'striker'
               : 'breaker';
-        const lane = Math.random() < 0.9 ? focusLane : Math.floor(Math.random() * 3);
+        const lane = s.hopper.length < 3 ? focusLane : Math.random() < 0.92 ? focusLane : Math.floor(Math.random() * 3);
         if (!engine.loadHopper(side, pick, lane)) break;
       }
     },
@@ -108,19 +125,18 @@ const PLAYSTYLES = {
       const s = engine.sides[side];
       const threat = getIncomingThreat(engine, side);
       const maxT = Math.max(...threat);
-      if (maxT > 75 && s.energy >= TOWERS.pulse.cost) {
+      if (maxT > 45 && s.energy >= TOWERS.pulse.cost) {
         const lane = threat.indexOf(maxT);
         buildTowerSmart(engine, side, lane, ['pulse', 'prism', 'mortar']);
       }
     },
   },
 
-  // 2. Tower-Heavy Eco Turtle: builds 2 cross-lane towers early + upgrades generators, then rockets to Hopper Tier II/III/IV!
+  // 2. Tower-Heavy Eco Turtle: builds 2 cross-lane towers early + upgrades generators, then scales Slots & Unit Tiers!
   ecoTurtle: {
     name: 'Eco Turtle',
     prep(engine, side) {
       const s = engine.sides[side];
-      // Invest in cross-lane towers & Lv2/Lv3 generator upgrades first!
       if (s.towers.length < 2) {
         const def = getLaneDefense(engine, side);
         buildTowerSmart(engine, side, def.indexOf(Math.min(...def)), ['pulse', 'mortar', 'prism']);
@@ -132,12 +148,11 @@ const PLAYSTYLES = {
         upgradeBestTower(engine, side);
       }
 
-      // Eco payoff: aggressively upgrade Hopper Tier starting Round 3!
-      if (engine.round >= 3) {
-        maybeUpgradeHopper(engine, side, 55);
-      }
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 50);
+      if (engine.round >= 3) maybeUpgradeUnit(engine, side, ['bulwark', 'breaker', 'striker'], 55);
 
-      const maxSend = engine.round <= 1 ? 2 : engine.round <= 2 ? 3 : 6;
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
+      const maxSend = engine.round <= 1 ? Math.min(2, maxSlots) : maxSlots;
       const reserve = engine.round <= 2 ? 20 : 35;
       const oppDef = getLaneDefense(engine, engine.getOpponent(side));
       const weakLane = oppDef.indexOf(Math.min(...oppDef));
@@ -166,7 +181,7 @@ const PLAYSTYLES = {
     },
   },
 
-  // 3. Balanced Hybrid: ~50/50 units and reactive/upgraded defense
+  // 3. Balanced Hybrid: ~50/50 units and reactive/upgraded defense + steady slot/unit scaling
   balanced: {
     name: 'Balanced',
     prep(engine, side) {
@@ -174,13 +189,15 @@ const PLAYSTYLES = {
       if (s.towers.length < 1) {
         buildTowerSmart(engine, side, 1, ['pulse']);
       }
-      if (engine.round >= 3) maybeUpgradeHopper(engine, side, 85);
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 55);
+      if (engine.round >= 3) maybeUpgradeUnit(engine, side, ['striker', 'breaker', 'bulwark'], 75);
 
-      const reserve = Math.min(55, s.energy * 0.4);
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
+      const reserve = Math.min(55, s.energy * 0.38);
       const types = ['striker', 'breaker', 'bulwark'];
       const oppDef = getLaneDefense(engine, engine.getOpponent(side));
       const weakLane = oppDef.indexOf(Math.min(...oppDef));
-      while (s.hopper.length < GAME_CONFIG.hopperMaxSlots && s.energy - reserve >= UNITS.striker.cost) {
+      while (s.hopper.length < maxSlots && s.energy - reserve >= UNITS.striker.cost) {
         const pick = types[Math.floor(Math.random() * 3)];
         const unit = s.energy >= UNITS[pick].cost ? pick : 'striker';
         const lane = Math.random() < 0.6 ? weakLane : Math.floor(Math.random() * 3);
@@ -208,7 +225,7 @@ const PLAYSTYLES = {
     },
   },
 
-  // 4. 3-Path Split Push: always spreads across North, Center, South for synergy + reactive/upgraded defense
+  // 4. 3-Path Split Push: spreads across North, Center, South + upgrades Slots aggressively to flood all 3 lanes!
   splitPush: {
     name: '3-Path Split',
     prep(engine, side) {
@@ -216,12 +233,14 @@ const PLAYSTYLES = {
       if (s.towers.length < 1 && engine.round === 1) {
         buildTowerSmart(engine, side, 1, ['pulse']);
       }
-      if (engine.round >= 3) maybeUpgradeHopper(engine, side, 75);
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 45);
+      if (engine.round >= 3) maybeUpgradeUnit(engine, side, ['striker', 'breaker', 'bulwark'], 70);
 
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
       const reserve = 35;
       const triad = ['striker', 'breaker', 'bulwark'];
       let idx = 0;
-      while (s.hopper.length < GAME_CONFIG.hopperMaxSlots && s.energy - reserve >= UNITS.striker.cost) {
+      while (s.hopper.length < maxSlots && s.energy - reserve >= UNITS.striker.cost) {
         const want = triad[idx % 3];
         const unit = s.energy >= UNITS[want].cost ? want : 'striker';
         const lane = idx % 3;
@@ -247,17 +266,19 @@ const PLAYSTYLES = {
     },
   },
 
-  // 5. Heavy Siege: Bulwark + Breaker armor/EMP pushes + Prism/Mortar defense
+  // 5. Heavy Siege: Bulwark + Breaker armor/EMP pushes + specializes in Bulwark/Breaker tiers!
   heavySiege: {
     name: 'Heavy Siege',
     prep(engine, side) {
       const s = engine.sides[side];
-      if (engine.round >= 3) maybeUpgradeHopper(engine, side, 80);
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 60);
+      if (engine.round >= 2) maybeUpgradeUnit(engine, side, ['bulwark', 'breaker'], 65);
 
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
       const oppDef = getLaneDefense(engine, engine.getOpponent(side));
       const weakLane = oppDef.indexOf(Math.min(...oppDef));
       const reserve = 42;
-      while (s.hopper.length < GAME_CONFIG.hopperMaxSlots && s.energy - reserve >= UNITS.breaker.cost) {
+      while (s.hopper.length < maxSlots && s.energy - reserve >= UNITS.breaker.cost) {
         const want = s.hopper.length % 2 === 0 ? 'bulwark' : 'breaker';
         const unit = s.energy >= UNITS[want].cost ? want : 'breaker';
         const lane = Math.random() < 0.7 ? weakLane : (weakLane + 1) % 3;
@@ -276,13 +297,11 @@ const PLAYSTYLES = {
     },
   },
 
-  // 6. Reactive Counter: reads opponent's last round RPS mix, counters it, saves for live towers
+  // 6. Reactive Counter: reads opponent's last round RPS mix, upgrades its counter unit tier, saves for live towers
   reactiveCounter: {
     name: 'Reactive Counter',
     prep(engine, side) {
       const s = engine.sides[side];
-      if (engine.round >= 3) maybeUpgradeHopper(engine, side, 85);
-
       const opp = engine.sides[engine.getOpponent(side)];
       const oppCounts = opp.lastRoundUnitCounts;
       const oppDef = getLaneDefense(engine, engine.getOpponent(side));
@@ -296,8 +315,12 @@ const PLAYSTYLES = {
         else preferred = 'breaker';
       }
 
+      if (engine.round >= 2) maybeUpgradeSlots(engine, side, 60);
+      if (engine.round >= 3) maybeUpgradeUnit(engine, side, [preferred, 'breaker', 'striker'], 70);
+
+      const maxSlots = engine.getHopperSlotInfo(side).maxSlots;
       const reserve = 48;
-      while (s.hopper.length < GAME_CONFIG.hopperMaxSlots && s.energy - reserve >= UNITS.striker.cost) {
+      while (s.hopper.length < maxSlots && s.energy - reserve >= UNITS.striker.cost) {
         const want = Math.random() < 0.7 ? preferred : ['striker', 'breaker', 'bulwark'][Math.floor(Math.random() * 3)];
         const unit = s.energy >= UNITS[want].cost ? want : 'striker';
         const lane = Math.random() < 0.6 ? weakLane : Math.floor(Math.random() * 3);
@@ -399,8 +422,8 @@ function runMatch(playerStyleId, opponentStyleId = 'builtin_ai', difficulty = 'n
 }
 
 const styleIds = Object.keys(PLAYSTYLES);
-const TRIALS_VS_AI = 40;
-const TRIALS_PVP = 24;
+const TRIALS_VS_AI = 100;
+const TRIALS_PVP = 20; // 5 opponents * 20 = 100 PvP games per style!
 
 console.log('=== 1. PLAYSTYLES vs BUILT-IN NORMAL AI (' + TRIALS_VS_AI + ' matches each) ===');
 let aiSumWinRate = 0;

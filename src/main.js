@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=18';
-import { GameEngine } from './game.js?v=18';
-import { GameRenderer } from './renderer.js?v=18';
-import { sfx } from './audio.js?v=18';
+} from './config.js?v=19';
+import { GameEngine } from './game.js?v=19';
+import { GameRenderer } from './renderer.js?v=19';
+import { sfx } from './audio.js?v=19';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=18';
+} from './net.js?v=19';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -424,7 +424,7 @@ function initUnitPalette() {
     upBtn.className = 'unit-up-btn';
     upBtn.dataset.upgradeUnitId = u.id;
     upBtn.title = `Upgrade ${u.name} Tier`;
-    upBtn.textContent = '⬆45';
+    upBtn.textContent = '-45';
     upBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       dispatchLocalAction({ kind: 'upgradeUnitTier', unitId: u.id });
@@ -455,7 +455,7 @@ function initSequencerGrid() {
 
   for (let beat = 0; beat < GAME_CONFIG.hopperBeats; beat++) {
     const led = document.createElement('div');
-    led.className = `seq-beat-led${beat % 3 === 0 ? ' downbeat' : ''}`;
+    led.className = `seq-beat-led${beat % 4 === 0 ? ' downbeat' : ''}`;
     elSeqGrid.appendChild(led);
     seqBeatLeds.push(led);
   }
@@ -881,8 +881,8 @@ function syncUI() {
 
     if (tierInfo.next) {
       ctrl.upBtn.classList.remove('maxed');
-      ctrl.upBtn.textContent = `⬆${tierInfo.next.upgradeCost}`;
-      ctrl.upBtn.title = `Upgrade ${u.name} to Tier ${tierInfo.next.name} (${tierInfo.next.upgradeCost})`;
+      ctrl.upBtn.textContent = `-${tierInfo.next.upgradeCost}`;
+      ctrl.upBtn.title = `Upgrade ${u.name} to Tier ${tierInfo.next.name} (-${tierInfo.next.upgradeCost})`;
       ctrl.upBtn.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
     } else {
       ctrl.upBtn.classList.add('maxed');
@@ -901,8 +901,8 @@ function syncUI() {
 
   if (slotInfo.next) {
     elBtnUpgradeSlots.classList.remove('maxed');
-    elBtnUpgradeSlots.textContent = `⬆${slotInfo.next.upgradeCost}`;
-    elBtnUpgradeSlots.title = `Upgrade Slots Lv ${slotInfo.level} (${maxSlots}) → Lv ${slotInfo.next.level} (${slotInfo.next.slots}) — ${slotInfo.next.upgradeCost}`;
+    elBtnUpgradeSlots.textContent = `-${slotInfo.next.upgradeCost}`;
+    elBtnUpgradeSlots.title = `Upgrade Slots Lv ${slotInfo.level} (${maxSlots}) → Lv ${slotInfo.next.level} (${slotInfo.next.slots}) (-${slotInfo.next.upgradeCost})`;
     elBtnUpgradeSlots.disabled = p.energy < slotInfo.next.upgradeCost || Boolean(engine.winner);
   } else {
     elBtnUpgradeSlots.classList.add('maxed');
