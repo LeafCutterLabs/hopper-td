@@ -7,6 +7,8 @@ export const GAME_CONFIG = {
   battleTowerBuildSec: 2.0, // Mid-round tower boot-up delay (Prep towers start ready!)
   prepDurationSec: 15,
   hopperMaxSlots: 6,
+  hopperBeats: 6,
+  beatIntervalSec: 0.95,
   hopperSpawnIntervalSec: 0.6,
   sellRefundRatio: 0.7,
   clashRange: 22,
@@ -368,6 +370,32 @@ export function evaluateHopperSynergies(queue) {
       speedMult: 1.15,
       hpMult: 1.36,
       clashMult: 1.25,
+    });
+  }
+
+  // Vanguard Formation: Bulwark scheduled on an earlier beat than a Striker/Breaker on the SAME lane!
+  let hasFormation = false;
+  for (let lane = 0; lane < 3; lane++) {
+    const onLane = queue.filter((q) => q.lane === lane);
+    const earliestTank = Math.min(
+      ...onLane.filter((q) => q.unitId === 'bulwark').map((q) => q.beat ?? 99)
+    );
+    const hasTrailing = onLane.some(
+      (q) => (q.unitId === 'striker' || q.unitId === 'breaker') && (q.beat ?? 0) > earliestTank
+    );
+    if (hasTrailing) {
+      hasFormation = true;
+      break;
+    }
+  }
+  if (hasFormation) {
+    bonuses.push({
+      id: 'formation',
+      name: 'Formation',
+      desc: '+14% HP (tank lead)',
+      speedMult: 1.0,
+      hpMult: 1.14,
+      clashMult: 1.0,
     });
   }
 

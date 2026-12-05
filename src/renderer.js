@@ -5,7 +5,7 @@ import {
   MID_X,
   TOWERS,
   UNITS,
-} from './config.js?v=6';
+} from './config.js?v=7';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -177,20 +177,12 @@ export class GameRenderer {
     }
     ctx.stroke();
 
-    // Subtle corner territory labels (compact so floating Energy / Menu pills stay crystal clear)
-    ctx.font = '700 10px "Inter", system-ui, sans-serif';
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
-    ctx.textAlign = 'left';
-    ctx.fillText('YOUR SIDE', 14, CANVAS_H - 12);
+    // Clean visual-only battlefield (no corner text labels cluttering the playfield)
 
-    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
-    ctx.textAlign = 'right';
-    ctx.fillText('OPPONENT', CANVAS_W - 14, CANVAS_H - 12);
+    // 2. Subtle Midline Frontier
+    this.drawMidlineFrontier(ctx);
 
-    // 2. Midline Frontier & Clickable Path Badges (North / Center / South)
-    this.drawMidlineFrontier(ctx, engine);
-
-    // 3. Connected 3 Paths
+    // 3. Connected 3 Paths (animated marching ants, no path text pills!)
     this.drawConnectedPaths(ctx, engine);
 
     // 4. Tower Build Pads on Both Halves
@@ -198,8 +190,8 @@ export class GameRenderer {
     this.drawPads(ctx, engine, engine.sides.ai, false);
 
     // 5. Player Core (Left) & AI Core (Right)
-    this.drawCore(ctx, engine.sides.player, '#22d3ee', 'YOU');
-    this.drawCore(ctx, engine.sides.ai, '#fb7185', 'AI');
+    this.drawCore(ctx, engine.sides.player, '#22d3ee');
+    this.drawCore(ctx, engine.sides.ai, '#fb7185');
 
     // 6. Range Previews
     this.drawRangeOverlays(ctx, engine);
@@ -323,31 +315,20 @@ export class GameRenderer {
     ctx.restore(); // end dpr scale
   }
 
-  drawMidlineFrontier(ctx, engine) {
+  drawMidlineFrontier(ctx) {
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
     ctx.moveTo(MID_X, 0);
     ctx.lineTo(MID_X, CANVAS_H);
     ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Label at bottom of midline
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.55)';
-    ctx.font = '700 9.5px "Inter", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CLASH FRONTIER', MID_X, CANVAS_H - 12);
     ctx.restore();
   }
 
   drawConnectedPaths(ctx, engine) {
-    const laneMidYs = [90, 230, 372];
-    const laneShortLabels = ['NORTH · P1', 'CENTER · P2', 'SOUTH · P3'];
-
     for (const path of engine.paths) {
-      const isSelected = engine.phase === 'prep' && engine.selectedTargetLane === path.id;
       const pts = path.points;
 
       ctx.save();
@@ -355,37 +336,19 @@ export class GameRenderer {
       ctx.lineJoin = 'round';
 
       // Wide road bed
-      ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.26)' : 'rgba(30, 41, 59, 0.92)';
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.92)';
       ctx.lineWidth = 24;
       ctx.beginPath();
       pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
 
-      // Center guide rail
+      // Animated "marching ants" colored lane rail (no NORTH/CENTER/SOUTH labels!)
       ctx.strokeStyle = path.color;
-      ctx.globalAlpha = isSelected ? 0.72 : 0.3;
-      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 10]);
-      ctx.lineDashOffset = -engine.time * 22;
+      ctx.lineDashOffset = -engine.time * 24;
       ctx.stroke();
-      ctx.restore();
-
-      // Clickable Midline Lane Pill (North / Center / South)
-      const my = laneMidYs[path.id];
-      const pillW = 76;
-      ctx.save();
-      ctx.fillStyle = isSelected ? 'rgba(15, 23, 42, 0.96)' : 'rgba(15, 23, 42, 0.86)';
-      ctx.strokeStyle = isSelected ? path.color : 'rgba(148, 163, 184, 0.35)';
-      ctx.lineWidth = isSelected ? 2 : 1;
-      drawRoundRect(ctx, MID_X - pillW / 2, my - 11, pillW, 22, 6);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = isSelected ? '#ffffff' : path.color;
-      ctx.font = '800 9.5px "Inter", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(path.id === 0 ? 'NORTH' : path.id === 1 ? 'CENTER' : 'SOUTH', MID_X, my);
       ctx.restore();
     }
   }
@@ -437,7 +400,7 @@ export class GameRenderer {
     }
   }
 
-  drawCore(ctx, sideState, color, label) {
+  drawCore(ctx, sideState, color) {
     const { x, y, radius, hitFlash } = sideState.core;
     const hpRatio = sideState.hp / sideState.maxHp;
 
@@ -459,14 +422,10 @@ export class GameRenderer {
 
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 14px "Inter", system-ui, sans-serif';
+    ctx.font = '800 15px "Inter", system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(sideState.hp), x, y);
-
-    ctx.fillStyle = color;
-    ctx.font = '700 9px "Inter", system-ui, sans-serif';
-    ctx.fillText(`${label} CORE`, x, y + radius + 11);
     ctx.restore();
   }
 

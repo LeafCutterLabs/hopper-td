@@ -3,11 +3,11 @@ import {
   MID_X,
   TOWER_LIST,
   UNIT_LIST,
-  evaluateHopperSynergies,
-} from './config.js?v=6';
-import { GameEngine } from './game.js?v=6';
-import { GameRenderer } from './renderer.js?v=6';
-import { sfx } from './audio.js?v=6';
+  UNITS,
+} from './config.js?v=7';
+import { GameEngine } from './game.js?v=7';
+import { GameRenderer } from './renderer.js?v=7';
+import { sfx } from './audio.js?v=7';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -39,24 +39,29 @@ const elTowerButtons = document.getElementById('tower-buttons');
 const elTowerInspector = document.getElementById('tower-inspector');
 
 const elHopperPanel = document.getElementById('hopper-panel');
+const elUnitPalette = document.getElementById('unit-palette');
 const elHopperCountBadge = document.getElementById('hopper-count-badge');
 const elBtnUpgradeHopper = document.getElementById('btn-upgrade-hopper');
 const elBtnClearHopper = document.getElementById('btn-clear-hopper');
-const elHopperMatrix = document.getElementById('hopper-matrix');
-const elSynergyRow = document.getElementById('synergy-row');
 const elBtnStartWave = document.getElementById('btn-start-wave');
+const elSeqGrid = document.getElementById('seq-grid');
 
 const elGameOverOverlay = document.getElementById('gameover-overlay');
 const elGameOverBadge = document.getElementById('gameover-badge');
 const elGameOverTitle = document.getElementById('gameover-title');
-const elGameOverSub = document.getElementById('gameover-sub');
 const elGameOverStats = document.getElementById('gameover-stats');
 const elBtnPlayAgain = document.getElementById('btn-play-again');
 
 const elHelpOverlay = document.getElementById('help-overlay');
 const elBtnCloseHelp = document.getElementById('btn-close-help');
 
-// Auto-hiding mobile utility menu timer
+// Currently selected unit brush for 1-tap stamping onto the 3x6 sequencer grid
+let selectedUnitId = 'striker';
+
+// Drag state (supports dragging from palette OR reordering existing grid cells!)
+let dragPayload = null; // { kind: 'palette', unitId } | { kind: 'cell', lane, beat }
+
+// Auto-hiding mobile utility menu
 let menuAutoHideTimer = null;
 
 function setMenuOpen(open) {
@@ -82,25 +87,18 @@ function bumpMenuAutoHide() {
   }
 }
 
-// Build Tower Cards
-function initDeckButtons() {
+// Build Icon-First Tower Buttons (inline shape + cost)
+function initTowerButtons() {
   elTowerButtons.innerHTML = '';
   for (const t of TOWER_LIST) {
     const btn = document.createElement('button');
-    btn.className = 'card-btn';
+    btn.className = 'tower-chip';
     btn.dataset.towerId = t.id;
+    btn.style.setProperty('--chip-color', t.color);
+    btn.title = `${t.name} (${t.role}) — ${t.cost}⚡ [Key ${t.key}]`;
     btn.innerHTML = `
-      <div class="card-top">
-        <span class="card-name">
-          <span class="shape-dot shape-${t.shape}" style="background:${t.color}"></span>
-          ${t.short}
-        </span>
-        <span class="card-cost">${t.cost}⚡</span>
-      </div>
-      <div class="card-meta">
-        <span>${t.role}</span>
-        <span><kbd>${t.key}</kbd></span>
-      </div>
+      <span class="shape-icon shape-lg shape-${t.shape}" style="background:${t.color}"></span>
+      <span class="chip-cost">${t.cost}⚡</span>
     `;
     btn.addEventListener('click', () => {
       engine.selectedBuildTower = t.id;
@@ -111,80 +109,133 @@ function initDeckButtons() {
   }
 }
 
-// Build Static 3x3 Hopper Matrix Skeleton (Rows: North/Center/South, Cols: Striker/Breaker/Bulwark)
-const LANES = [
-  { id: 0, label: 'NORTH' },
-  { id: 1, label: 'CENTER' },
-  { id: 2, label: 'SOUTH' },
-];
-
-const matrixCells = []; // [{ lane, unit, cellEl, addBtn, subBtn }]
-
-function initHopperMatrix() {
-  elHopperMatrix.innerHTML = '';
-  matrixCells.length = 0;
-
-  // Top-left corner
-  const corner = document.createElement('div');
-  corner.className = 'mx-corner';
-  corner.textContent = 'PATH';
-  elHopperMatrix.appendChild(corner);
-
-  // Column headers (3 RPS Units)
+// Build 1-Line Draggable & Selectable Unit Palette (inline shape + cost!)
+function initUnitPalette() {
+  elUnitPalette.innerHTML = '';
   for (const u of UNIT_LIST) {
-    const hdr = document.createElement('div');
-    hdr.className = 'mx-col-hdr';
-    hdr.innerHTML = `
-      <span class="mx-col-top" style="color:${u.color}">
-        <span class="shape-dot shape-${u.shape}" style="background:${u.color}"></span>
-        ${u.short}
-      </span>
-      <span class="mx-col-cost">${u.cost}⚡</span>
+    const btn = document.createElement('button');
+    btn.className = 'unit-pill';
+    btn.dataset.unitId = u.id;
+    btn.draggable = true;
+    btn.style.setProperty('--pill-color', u.color);
+    btn.title = `${u.name} (${u.role}) — ${u.cost}⚡ — Click or Drag onto grid`;
+    btn.innerHTML = `
+      <span class="shape-icon shape-${u.shape}" style="background:${u.color}"></span>
+      <span class="chip-cost">${u.cost}⚡</span>
     `;
-    elHopperMatrix.appendChild(hdr);
+    btn.addEventListener('click', () => {
+      selectedUnitId = u.id;
+      syncUI();
+    });
+    btn.addEventListener('dragstart', (e) => {
+      if (engine.isHopperLocked()) {
+        e.preventDefault();
+        return;
+      }
+      selectedUnitId = u.id;
+      dragPayload = { kind: 'palette', unitId: u.id };
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', `palette:${u.id}`);
+      syncUI();
+    });
+    btn.addEventListener('dragend', () => {
+      dragPayload = null;
+      clearDragHover();
+    });
+    elUnitPalette.appendChild(btn);
   }
+}
 
-  // 3 Rows (North, Center, South) x 3 Columns (Striker, Breaker, Bulwark)
-  for (const lane of LANES) {
-    const rowLbl = document.createElement('div');
-    rowLbl.className = `mx-row-lbl lane-${lane.id}`;
-    rowLbl.textContent = lane.label;
-    elHopperMatrix.appendChild(rowLbl);
+// Build 3 Lanes (Color Bar) x 6 Time-Step Sequencer Grid
+const seqCells = []; // [{ lane, beat, el }]
 
-    for (const u of UNIT_LIST) {
-      const cellEl = document.createElement('div');
-      cellEl.className = 'mx-cell';
-      cellEl.style.setProperty('--cell-color', u.color);
+function clearDragHover() {
+  for (const c of seqCells) c.el.classList.remove('drag-over');
+}
 
-      const subBtn = document.createElement('button');
-      subBtn.className = 'mx-sub-btn';
-      subBtn.textContent = '−';
-      subBtn.title = `Remove 1 ${u.name} from ${lane.label}`;
-      subBtn.style.display = 'none';
-      subBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        engine.removeHopperCell('player', lane.id, u.id);
+function initSequencerGrid() {
+  elSeqGrid.innerHTML = '';
+  seqCells.length = 0;
+
+  for (let lane = 0; lane < 3; lane++) {
+    const bar = document.createElement('div');
+    bar.className = `seq-lane-bar lane-${lane}`;
+    elSeqGrid.appendChild(bar);
+
+    for (let beat = 0; beat < GAME_CONFIG.hopperBeats; beat++) {
+      const cell = document.createElement('div');
+      cell.className = 'seq-cell';
+      cell.dataset.lane = String(lane);
+      cell.dataset.beat = String(beat);
+      cell.innerHTML = '<span class="seq-dot"></span>';
+
+      // Tap: add selected unit if empty, remove & refund if filled!
+      cell.addEventListener('click', () => {
+        if (engine.isHopperLocked()) return;
+        const existing = engine.sides.player.hopper.find(
+          (h) => h.lane === lane && h.beat === beat
+        );
+        if (existing) {
+          engine.removeHopperAt('player', lane, beat);
+        } else {
+          engine.loadHopper('player', selectedUnitId, lane, beat);
+        }
         syncUI();
       });
 
-      const addBtn = document.createElement('button');
-      addBtn.className = 'mx-add-btn';
-      addBtn.textContent = '+';
-      addBtn.title = `Add ${u.name} (${u.cost}⚡) to ${lane.label}`;
-      addBtn.addEventListener('click', () => {
-        engine.loadHopper('player', u.id, lane.id);
+      // Drag existing unit to reorder timing/lane!
+      cell.addEventListener('dragstart', (e) => {
+        if (engine.isHopperLocked()) {
+          e.preventDefault();
+          return;
+        }
+        const existing = engine.sides.player.hopper.find(
+          (h) => h.lane === lane && h.beat === beat
+        );
+        if (!existing) {
+          e.preventDefault();
+          return;
+        }
+        dragPayload = { kind: 'cell', lane, beat };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', `cell:${lane}:${beat}`);
+      });
+
+      cell.addEventListener('dragover', (e) => {
+        if (engine.isHopperLocked() || !dragPayload) return;
+        e.preventDefault();
+        cell.classList.add('drag-over');
+      });
+
+      cell.addEventListener('dragleave', () => {
+        cell.classList.remove('drag-over');
+      });
+
+      cell.addEventListener('drop', (e) => {
+        e.preventDefault();
+        cell.classList.remove('drag-over');
+        if (engine.isHopperLocked() || !dragPayload) return;
+        if (dragPayload.kind === 'palette') {
+          engine.loadHopper('player', dragPayload.unitId, lane, beat);
+        } else if (dragPayload.kind === 'cell') {
+          engine.moveHopperCell('player', dragPayload.lane, dragPayload.beat, lane, beat);
+        }
+        dragPayload = null;
         syncUI();
       });
 
-      cellEl.appendChild(subBtn);
-      cellEl.appendChild(addBtn);
-      elHopperMatrix.appendChild(cellEl);
-      matrixCells.push({ lane: lane.id, unit: u, cellEl, addBtn, subBtn });
+      cell.addEventListener('dragend', () => {
+        dragPayload = null;
+        clearDragHover();
+      });
+
+      elSeqGrid.appendChild(cell);
+      seqCells.push({ lane, beat, el: cell });
     }
   }
 }
 
-// Start Wave Triggers (Manual — no rushing countdown!)
+// Start Wave (Manual — no countdown timer!)
 function triggerStartWave() {
   if (engine.phase !== 'prep') return;
   engine.startBattleRound();
@@ -214,24 +265,24 @@ elBtnCloseLsHopper.addEventListener('click', () => {
   elCommandDeck.classList.remove('landscape-hopper-open');
 });
 
-// Utility Controls (Speed, Pause, Sound, Help, Restart)
+// Icon Utility Controls
 elBtnSpeed.addEventListener('click', () => {
   engine.speed = engine.speed === 1 ? 2 : 1;
-  elBtnSpeed.textContent = `${engine.speed}x`;
+  elBtnSpeed.textContent = `${engine.speed}×`;
   elBtnSpeed.classList.toggle('active', engine.speed === 2);
   bumpMenuAutoHide();
 });
 
 elBtnPause.addEventListener('click', () => {
   engine.paused = !engine.paused;
-  elBtnPause.textContent = engine.paused ? 'Resume' : 'Pause';
+  elBtnPause.textContent = engine.paused ? '▶' : '⏸';
   elBtnPause.classList.toggle('active', engine.paused);
   bumpMenuAutoHide();
 });
 
 elBtnMute.addEventListener('click', () => {
   sfx.muted = !sfx.muted;
-  elBtnMute.textContent = sfx.muted ? 'Muted' : 'SFX';
+  elBtnMute.textContent = sfx.muted ? '🔇' : '🔊';
   elBtnMute.classList.toggle('active', sfx.muted);
   bumpMenuAutoHide();
 });
@@ -245,7 +296,7 @@ elBtnHelp.addEventListener('click', () => {
 elBtnCloseHelp.addEventListener('click', () => {
   elHelpOverlay.classList.add('hidden');
   engine.paused = false;
-  elBtnPause.textContent = 'Pause';
+  elBtnPause.textContent = '⏸';
   elBtnPause.classList.remove('active');
 });
 
@@ -253,14 +304,14 @@ function restartGame() {
   setMenuOpen(false);
   engine.reset('normal');
   engine.paused = false;
-  elBtnPause.textContent = 'Pause';
+  elBtnPause.textContent = '⏸';
   elBtnPause.classList.remove('active');
-  elBtnSpeed.textContent = '1x';
+  elBtnSpeed.textContent = '1×';
   elBtnSpeed.classList.remove('active');
   elGameOverOverlay.classList.add('hidden');
   elCommandDeck.classList.remove('landscape-hopper-open');
   lastInspectorKey = '';
-  lastMatrixKey = '';
+  lastGridKey = '';
   lastSyncedPhase = engine.phase;
   shownGameOver = false;
   if (isPortraitPhone()) {
@@ -272,7 +323,7 @@ function restartGame() {
 elBtnReset.addEventListener('click', restartGame);
 elBtnPlayAgain.addEventListener('click', restartGame);
 
-// Mobile Portrait Tabbed Deck
+// Mobile Portrait Tabs
 let lastSyncedPhase = engine.phase;
 
 function setMobileTab(tab) {
@@ -323,13 +374,12 @@ if (typeof ResizeObserver !== 'undefined') {
 }
 handleViewportResize();
 
-// Unified Mouse + Touch Tap Interaction on Canvas
+// Canvas Tap / Click Interactions
 function handleBoardTap(clientX, clientY, isTouch) {
   setMenuOpen(false);
   if (engine.winner) return;
   const pos = renderer.clientToWorld(clientX, clientY);
 
-  // Clicking/Tapping on Player territory — generous touch radius picks closest pad!
   if (pos.x <= MID_X + 20) {
     const hitRadius = isTouch ? 32 : 22;
     let closestPad = null;
@@ -363,7 +413,6 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('click', (e) => {
-  // Touch taps already handled instantaneously on pointerdown
   if (e.pointerType === 'touch') return;
   handleBoardTap(e.clientX, e.clientY, false);
 });
@@ -386,7 +435,7 @@ canvas.addEventListener('mouseleave', () => {
   engine.hoverPadId = null;
 });
 
-// Desktop Keyboard Shortcuts
+// Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
   const key = e.key.toLowerCase();
@@ -394,6 +443,9 @@ window.addEventListener('keydown', (e) => {
   if (key === '1') { engine.selectedBuildTower = 'pulse'; engine.selectedTowerId = null; syncUI(); }
   else if (key === '2') { engine.selectedBuildTower = 'mortar'; engine.selectedTowerId = null; syncUI(); }
   else if (key === '3') { engine.selectedBuildTower = 'prism'; engine.selectedTowerId = null; syncUI(); }
+  else if (key === 'q') { selectedUnitId = 'striker'; syncUI(); }
+  else if (key === 'w') { selectedUnitId = 'breaker'; syncUI(); }
+  else if (key === 'e') { selectedUnitId = 'bulwark'; syncUI(); }
   else if (key === 'u' && engine.selectedTowerId) {
     engine.upgradeTower('player', engine.selectedTowerId);
     syncUI();
@@ -407,7 +459,7 @@ window.addEventListener('keydown', (e) => {
     if (!elHelpOverlay.classList.contains('hidden')) {
       elHelpOverlay.classList.add('hidden');
       engine.paused = false;
-      elBtnPause.textContent = 'Pause';
+      elBtnPause.textContent = '⏸';
       elBtnPause.classList.remove('active');
     } else if (elCommandDeck.classList.contains('landscape-hopper-open')) {
       elCommandDeck.classList.remove('landscape-hopper-open');
@@ -419,70 +471,73 @@ window.addEventListener('keydown', (e) => {
 });
 
 let lastInspectorKey = '';
-let lastMatrixKey = '';
+let lastGridKey = '';
 let shownGameOver = false;
+
+const UNIT_BG_TINT = {
+  striker: 'rgba(56, 189, 248, 0.24)',
+  breaker: 'rgba(232, 121, 249, 0.24)',
+  bulwark: 'rgba(251, 146, 60, 0.24)',
+};
 
 function syncUI() {
   const p = engine.sides.player;
   const pInc = engine.getIncomeBreakdown('player');
   const locked = engine.isHopperLocked();
 
-  // Floating Energy Chip
+  // Energy Chip
   elPlayerEnergy.textContent = Math.floor(p.energy);
   elPlayerIncome.textContent = `+${pInc.total.toFixed(1)}/s`;
 
-  // Tower Build Cards
-  elTowerButtons.querySelectorAll('.card-btn').forEach((btn) => {
+  // Tower Buttons
+  elTowerButtons.querySelectorAll('.tower-chip').forEach((btn) => {
     const id = btn.dataset.towerId;
     const def = TOWER_LIST.find((t) => t.id === id);
     btn.classList.toggle('selected', engine.selectedBuildTower === id && !engine.selectedTowerId);
     btn.classList.toggle('cant-afford', p.energy < def.cost);
   });
 
-  // Hopper Header & Tier Upgrade
+  // Unit Palette Pills
+  const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;
+  elUnitPalette.querySelectorAll('.unit-pill').forEach((btn) => {
+    const id = btn.dataset.unitId;
+    const def = UNITS[id];
+    btn.disabled = locked;
+    btn.classList.toggle('selected', !locked && selectedUnitId === id);
+    btn.classList.toggle('cant-afford', locked || hopperFull || p.energy < def.cost);
+  });
+
+  // Hopper Actions & Tier Button
   elHopperPanel.classList.toggle('locked', locked);
   elHopperCountBadge.textContent = locked
-    ? `LOCKED (${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots})`
+    ? `🔒 ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`
     : `${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`;
   elBtnClearHopper.disabled = locked || p.hopper.length === 0;
 
   const tierInfo = engine.getHopperTierInfo('player');
   if (tierInfo.next) {
-    elBtnUpgradeHopper.textContent = `${tierInfo.current.name} → ${tierInfo.next.name} (${tierInfo.next.upgradeCost}⚡)`;
+    const roman = ['I', 'II', 'III', 'IV'][tierInfo.next.level - 1] || tierInfo.next.level;
+    elBtnUpgradeHopper.textContent = `⬆ ${roman} · ${tierInfo.next.upgradeCost}⚡`;
     elBtnUpgradeHopper.disabled = p.energy < tierInfo.next.upgradeCost || Boolean(engine.winner);
   } else {
-    elBtnUpgradeHopper.textContent = `${tierInfo.current.name} MAX`;
+    elBtnUpgradeHopper.textContent = '★ IV';
     elBtnUpgradeHopper.disabled = true;
   }
 
-  // Mobile Tab Labels, Landscape Actions & Auto-Switch on Phase Change
-  const hopperTabText = locked
-    ? `Hopper 🔒`
-    : `Hopper (${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots})`;
-  elTabBtnHopper.textContent = hopperTabText;
-  elBtnLandscapeHopper.textContent = hopperTabText;
-  elTabBtnDefense.textContent = `Towers (${p.towers.length})`;
+  // Play Buttons & Mobile Tabs
+  const isPrep = engine.phase === 'prep';
+  elBtnStartWave.disabled = !isPrep;
+  elBtnStartWave.textContent = isPrep ? '▶' : '🔒';
+  elBtnMobileStart.disabled = !isPrep;
+  elBtnMobileStart.textContent = isPrep ? '▶' : '🔒';
+  elBtnLandscapeStart.disabled = !isPrep;
 
-  if (engine.phase === 'prep') {
-    elBtnStartWave.disabled = false;
-    elBtnStartWave.textContent = `START WAVE ${engine.round}`;
-    elBtnMobileStart.disabled = false;
-    elBtnMobileStart.textContent = `Start W${engine.round}`;
-    elBtnLandscapeStart.disabled = false;
-    elBtnLandscapeStart.textContent = `Start W${engine.round}`;
-  } else if (engine.phase === 'battle') {
-    elBtnStartWave.disabled = true;
-    elBtnStartWave.textContent = `WAVE ${engine.round} ACTIVE`;
-    elBtnMobileStart.disabled = true;
-    elBtnMobileStart.textContent = `Wave ${engine.round}`;
-    elBtnLandscapeStart.disabled = true;
-  } else {
-    elBtnStartWave.disabled = true;
-    elBtnStartWave.textContent = `WAVE CLEAR`;
-    elBtnMobileStart.disabled = true;
-    elBtnMobileStart.textContent = `Clear!`;
-    elBtnLandscapeStart.disabled = true;
-  }
+  const tabHopperLabel = locked
+    ? `🔒 ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`
+    : `◫ ${p.hopper.length}/${GAME_CONFIG.hopperMaxSlots}`;
+  elTabBtnHopper.textContent = tabHopperLabel;
+  elBtnLandscapeHopper.textContent = tabHopperLabel;
+  elTabBtnDefense.textContent = `⬡ ${p.towers.length}`;
 
   if (engine.phase !== lastSyncedPhase) {
     lastSyncedPhase = engine.phase;
@@ -493,50 +548,50 @@ function syncUI() {
     }
   }
 
-  // Update 3x3 Hopper Matrix Cells
-  const hopperFull = p.hopper.length >= GAME_CONFIG.hopperMaxSlots;
-  const counts = [
-    { striker: 0, breaker: 0, bulwark: 0 },
-    { striker: 0, breaker: 0, bulwark: 0 },
-    { striker: 0, breaker: 0, bulwark: 0 },
-  ];
-  for (const item of p.hopper) {
-    counts[item.lane][item.unitId]++;
-  }
+  // Update 3x6 Time-Step Sequencer Grid + Live Sweeping Playhead
+  const activeBeat =
+    engine.phase === 'battle'
+      ? Math.floor(engine.waveElapsed / GAME_CONFIG.beatIntervalSec)
+      : -1;
 
-  const matrixKey =
-    `${engine.phase}|${hopperFull ? 1 : 0}|${Math.floor(p.energy)}|` +
-    p.hopper.map((h) => `${h.lane}:${h.unitId}`).join(',');
+  const gridKey =
+    `${engine.phase}|${activeBeat}|` +
+    p.hopper.map((h) => `${h.lane}:${h.beat}:${h.unitId}:${h.deployed ? 1 : 0}`).join(',');
 
-  if (matrixKey !== lastMatrixKey) {
-    lastMatrixKey = matrixKey;
-    for (const c of matrixCells) {
-      const cnt = counts[c.lane][c.unit.id];
-      const canAdd = !locked && !hopperFull && p.energy >= c.unit.cost;
-      c.cellEl.classList.toggle('has-units', cnt > 0);
-      c.cellEl.classList.toggle('disabled', locked || (!canAdd && cnt === 0));
-      c.addBtn.disabled = !canAdd;
-      c.addBtn.textContent = cnt > 0 ? String(cnt) : '+';
-      c.subBtn.style.display = !locked && cnt > 0 ? 'flex' : 'none';
+  if (gridKey !== lastGridKey) {
+    lastGridKey = gridKey;
+    const byKey = new Map();
+    for (const h of p.hopper) {
+      byKey.set(`${h.lane}:${h.beat}`, h);
     }
 
-    // Synergies & RPS Legend
-    const syns = evaluateHopperSynergies(p.hopper);
-    const legendHtml =
-      '<span class="rps-legend"><strong style="color:#38bdf8">▲</strong>&gt;<strong style="color:#e879f9">◆</strong>&gt;<strong style="color:#fb923c">⬡</strong>&gt;<strong style="color:#38bdf8">▲</strong></span>';
-    if (locked) {
-      elSynergyRow.innerHTML = `<span class="locked-note">Hopper locked — build &amp; upgrade towers live!</span>`;
-    } else if (syns.length > 0) {
-      const badges = syns
-        .map((s) => `<span class="synergy-badge" title="${s.desc}">★ ${s.name}</span>`)
-        .join('');
-      elSynergyRow.innerHTML = `${badges}${legendHtml}`;
-    } else {
-      elSynergyRow.innerHTML = legendHtml;
+    for (const c of seqCells) {
+      const item = byKey.get(`${c.lane}:${c.beat}`);
+      const isPlayhead = engine.phase === 'battle' && c.beat === activeBeat;
+      c.el.classList.toggle('locked', locked);
+      c.el.classList.toggle('playhead', isPlayhead);
+
+      if (item) {
+        const uDef = UNITS[item.unitId];
+        c.el.classList.add('filled');
+        c.el.classList.toggle('deployed', Boolean(item.deployed));
+        c.el.draggable = !locked;
+        c.el.style.setProperty('--cell-color', uDef.color);
+        c.el.style.setProperty('--cell-bg', UNIT_BG_TINT[item.unitId] || 'rgba(56,189,248,0.22)');
+        c.el.style.setProperty('--cell-glow', `${uDef.color}44`);
+        c.el.innerHTML = `<span class="shape-icon shape-lg shape-${uDef.shape}" style="background:${uDef.color}"></span>`;
+      } else {
+        c.el.classList.remove('filled', 'deployed');
+        c.el.draggable = false;
+        c.el.style.removeProperty('--cell-color');
+        c.el.style.removeProperty('--cell-bg');
+        c.el.style.removeProperty('--cell-glow');
+        c.el.innerHTML = '<span class="seq-dot"></span>';
+      }
     }
   }
 
-  // Tower Inspector
+  // Icon-First Tower Inspector
   const selTower = p.towers.find((t) => t.id === engine.selectedTowerId);
   const inspectorKey = selTower
     ? `${selTower.id}:${selTower.level}:${selTower.kills}:${Math.floor(p.energy >= (engine.getTowerStats(selTower).nextLevelData?.upgradeCost || 9999))}`
@@ -546,8 +601,7 @@ function syncUI() {
     lastInspectorKey = inspectorKey;
     elDefensePanel.classList.toggle('has-selection', Boolean(selTower));
     if (!selTower) {
-      elTowerInspector.innerHTML =
-        '<span class="inspector-empty">Tap a built tower to upgrade (+⚡/s generator) or sell.</span>';
+      elTowerInspector.innerHTML = '<span class="inspector-empty">⬡ → ⬆ ⚡</span>';
     } else {
       const stats = engine.getTowerStats(selTower);
       const refund = Math.round(selTower.totalInvested * GAME_CONFIG.sellRefundRatio);
@@ -556,23 +610,20 @@ function syncUI() {
 
       elTowerInspector.innerHTML = `
         <div class="inspector-info">
-          <div class="inspector-title" style="color:${stats.def.color}">
-            ${stats.def.name} · Lv ${selTower.level}
-          </div>
-          <div class="inspector-stats">
-            DMG ${stats.damage} · Gen +${stats.genPerSec.toFixed(1)}⚡/s · Salvage +${Math.round(stats.killBonus * 100)}%
-          </div>
+          <span class="shape-icon shape-${stats.def.shape}" style="background:${stats.def.color}"></span>
+          <span>Lv${selTower.level}</span>
+          <span class="inspector-gen">+${stats.genPerSec.toFixed(1)}⚡/s</span>
         </div>
         <div class="inspector-actions">
           ${
             next
-              ? `<button id="btn-upgrade-tower" class="upgrade-btn" ${canUpgrade ? '' : 'disabled'}>
-                  Upgrade Lv ${next.level} (${next.upgradeCost}⚡ → +${next.genPerSec.toFixed(1)}⚡/s)
+              ? `<button id="btn-upgrade-tower" class="upgrade-btn" ${canUpgrade ? '' : 'disabled'} title="Upgrade Tower (U)">
+                  ⬆ Lv${next.level} · ${next.upgradeCost}⚡
                  </button>`
-              : `<button class="upgrade-btn" disabled>MAX LEVEL</button>`
+              : `<button class="upgrade-btn" disabled>★ MAX</button>`
           }
-          <button id="btn-sell-tower" class="sell-btn">Sell +${refund}⚡</button>
-          <button id="btn-deselect-tower" class="inspector-close-btn" title="Back to Towers">✕</button>
+          <button id="btn-sell-tower" class="sell-btn" title="Sell Tower">🗑 +${refund}⚡</button>
+          <button id="btn-deselect-tower" class="inspector-close-btn" title="Close">✕</button>
         </div>
       `;
 
@@ -606,15 +657,12 @@ function syncUI() {
     const won = engine.winner === 'player';
     elGameOverBadge.textContent = won ? 'VICTORY' : 'DEFEAT';
     elGameOverBadge.classList.toggle('defeat', !won);
-    elGameOverTitle.textContent = won ? 'Opponent Core Destroyed!' : 'Your Core Fell!';
-    elGameOverSub.textContent = won
-      ? 'Your waves and mid-wave tower defenses broke through!'
-      : 'Opponent waves overwhelmed a weak path. Counter their RPS mix and reinforce live!';
+    elGameOverTitle.textContent = won ? 'Opponent Core Destroyed' : 'Your Core Fell';
     elGameOverStats.innerHTML = `
-      <div class="modal-stat-box"><span class="lbl">Waves Played</span><span class="val">${engine.round}</span></div>
-      <div class="modal-stat-box"><span class="lbl">Total Kills</span><span class="val">${p.kills}</span></div>
-      <div class="modal-stat-box"><span class="lbl">RPS Clash Wins</span><span class="val">${p.clashWins}</span></div>
-      <div class="modal-stat-box"><span class="lbl">Final Income</span><span class="val">+${pInc.total.toFixed(1)}/s</span></div>
+      <div class="modal-stat-box"><span class="lbl">Waves</span><span class="val">${engine.round}</span></div>
+      <div class="modal-stat-box"><span class="lbl">Kills</span><span class="val">${p.kills}</span></div>
+      <div class="modal-stat-box"><span class="lbl">Clashes</span><span class="val">${p.clashWins}</span></div>
+      <div class="modal-stat-box"><span class="lbl">Income</span><span class="val">+${pInc.total.toFixed(1)}/s</span></div>
     `;
     elGameOverOverlay.classList.remove('hidden');
   } else if (!engine.winner) {
@@ -622,8 +670,9 @@ function syncUI() {
   }
 }
 
-initDeckButtons();
-initHopperMatrix();
+initTowerButtons();
+initUnitPalette();
+initSequencerGrid();
 syncUI();
 
 let lastTime = performance.now();

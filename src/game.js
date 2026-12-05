@@ -11,8 +11,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=6';
-import { sfx } from './audio.js?v=6';
+} from './config.js?v=7';
+import { sfx } from './audio.js?v=7';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -109,8 +109,9 @@ export class GameEngine {
     this.round = 1;
     this.phase = 'prep';
     this.phaseTimer = 0;
+    this.waveElapsed = 0;
     this.bannerText = 'WAVE 1';
-    this.bannerTimer = 1.6;
+    this.bannerTimer = 1.4;
 
     this.sides = {
       player: createSideState('player'),
@@ -295,11 +296,45 @@ export class GameEngine {
   }
 
   // Hopper can ONLY be modified during Prep Phase!
-  loadHopper(side, unitId, lane) {
+  // Supports both explicit (lane, beat) sequencer placement AND auto-beat fallback.
+  loadHopper(side, unitId, lane, beat = null) {
     if (this.winner || this.phase !== 'prep') return false;
     const s = this.sides[side];
     const def = UNITS[unitId];
     if (!def) return false;
+    const clampedLane = Math.max(0, Math.min(2, lane));
+
+    let targetBeat = beat;
+    if (targetBeat === null || targetBeat === undefined) {
+      // Pick first unoccupied beat on this lane
+      for (let b = 0; b < GAME_CONFIG.hopperBeats; b++) {
+        if (!s.hopper.some((h) => h.lane === clampedLane && h.beat === b)) {
+          targetBeat = b;
+          break;
+        }
+      }
+    }
+    if (targetBeat === null || targetBeat < 0 || targetBeat >= GAME_CONFIG.hopperBeats) return false;
+
+    const existingIdx = s.hopper.findIndex((h) => h.lane === clampedLane && h.beat === targetBeat);
+    if (existingIdx !== -1) {
+      // Replace existing unit in this cell (refund old, buy new)
+      const existing = s.hopper[existingIdx];
+      if (existing.unitId === unitId) return false;
+      if (s.energy + existing.cost < def.cost) return false;
+      s.energy += existing.cost - def.cost;
+      s.hopper[existingIdx] = {
+        id: uid(),
+        unitId,
+        lane: clampedLane,
+        beat: targetBeat,
+        cost: def.cost,
+        deployed: false,
+      };
+      if (side === 'player') sfx.loadHopper();
+      return true;
+    }
+
     if (s.hopper.length >= GAME_CONFIG.hopperMaxSlots) return false;
     if (s.energy < def.cost) return false;
 
@@ -307,10 +342,38 @@ export class GameEngine {
     s.hopper.push({
       id: uid(),
       unitId,
-      lane: Math.max(0, Math.min(2, lane)),
+      lane: clampedLane,
+      beat: targetBeat,
       cost: def.cost,
       deployed: false,
     });
+    if (side === 'player') sfx.loadHopper();
+    return true;
+  }
+
+  removeHopperAt(side, lane, beat) {
+    if (this.winner || this.phase !== 'prep') return false;
+    const s = this.sides[side];
+    const idx = s.hopper.findIndex((h) => h.lane === lane && h.beat === beat);
+    if (idx === -1) return false;
+    return this.removeHopperSlot(side, idx);
+  }
+
+  moveHopperCell(side, fromLane, fromBeat, toLane, toBeat) {
+    if (this.winner || this.phase !== 'prep') return false;
+    if (fromLane === toLane && fromBeat === toBeat) return false;
+    if (toLane < 0 || toLane > 2 || toBeat < 0 || toBeat >= GAME_CONFIG.hopperBeats) return false;
+    const s = this.sides[side];
+    const src = s.hopper.find((h) => h.lane === fromLane && h.beat === fromBeat);
+    if (!src) return false;
+    const dst = s.hopper.find((h) => h.lane === toLane && h.beat === toBeat);
+    if (dst) {
+      // Swap!
+      dst.lane = fromLane;
+      dst.beat = fromBeat;
+    }
+    src.lane = toLane;
+    src.beat = toBeat;
     if (side === 'player') sfx.loadHopper();
     return true;
   }
@@ -357,8 +420,9 @@ export class GameEngine {
 
     this.phase = 'battle';
     this.phaseTimer = 0;
+    this.waveElapsed = 0;
     this.bannerText = `WAVE ${this.round}`;
-    this.bannerTimer = 1.5;
+    this.bannerTimer = 1.3;
 
     for (const side of ['player', 'ai']) {
       const s = this.sides[side];
@@ -375,15 +439,19 @@ export class GameEngine {
       }
 
       s.lastRoundUnitCounts = { striker: 0, breaker: 0, bulwark: 0 };
-      s.deployQueue = s.hopper.map((slot) => {
+      const sortedSlots = [...s.hopper].sort((a, b) => (a.beat ?? 0) - (b.beat ?? 0));
+      s.deployQueue = sortedSlots.map((slot) => {
         const def = UNITS[slot.unitId];
         s.sendIncomeBonus += def.incomeBonus;
         s.sentCount += 1;
         s.lastRoundUnitCounts[slot.unitId] += 1;
+        const beatIdx = slot.beat ?? 0;
         return {
           slotId: slot.id,
           unitId: slot.unitId,
           lane: slot.lane,
+          beat: beatIdx,
+          deployAt: beatIdx * GAME_CONFIG.beatIntervalSec,
           speedMult,
           hpMult,
           clashMult,
@@ -517,8 +585,9 @@ export class GameEngine {
     }
 
     // === BATTLE PHASE ===
+    this.waveElapsed += dt;
 
-    // 1. Income, Tower Generator Ticks, and Deploying Locked Hoppers from Cores
+    // 1. Income, Tower Generator Ticks, and Beat-Synchronized Core Deployments
     for (const side of ['player', 'ai']) {
       const s = this.sides[side];
       const inc = this.getIncomeBreakdown(side);
@@ -545,12 +614,11 @@ export class GameEngine {
         }
       }
 
-      if (s.deployQueue.length > 0) {
-        s.deployCooldown -= dt;
-        if (s.deployCooldown <= 0) {
-          const nextItem = s.deployQueue.shift();
-          this.spawnUnitFromCore(side, nextItem);
-          s.deployCooldown = GAME_CONFIG.hopperSpawnIntervalSec;
+      // Deploy all units whose scheduled beat time has arrived (simultaneous multi-lane launches supported!)
+      for (let i = s.deployQueue.length - 1; i >= 0; i--) {
+        if (this.waveElapsed >= s.deployQueue[i].deployAt) {
+          const item = s.deployQueue.splice(i, 1)[0];
+          this.spawnUnitFromCore(side, item);
         }
       }
     }
