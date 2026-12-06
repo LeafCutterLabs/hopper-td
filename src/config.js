@@ -75,57 +75,179 @@ export const CORES = {
   ai: { ...hexToWorld(22, 0), dc: 22, r: 0, radius: 30 },
 };
 
-// 3 Continuous Symmetric Hex Paths from Player Core (-22,0) -> Enemy Core (+22,0).
-// Every step moves to an exact adjacent hex center (60°/120° turns, mirrored across MID_X).
-const NORTH_PATH = buildMirroredHexPath([
-  [-22, 0], [-21, -1], [-22, -2], [-21, -3], [-19, -3], [-17, -3],
-  [-16, -4], [-15, -5], [-13, -5], [-11, -5], [-9, -5], [-8, -4],
-  [-6, -4], [-4, -4], [-2, -4], [0, -4],
-]);
+// Deterministic fast PRNG (Mulberry32) so Host & Guest generate the EXACT same hex map from one seed!
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
-const CENTER_PATH = buildMirroredHexPath([
-  [-22, 0], [-20, 0], [-18, 0], [-16, 0], [-15, -1], [-13, -1],
-  [-12, 0], [-11, 1], [-9, 1], [-8, 0], [-6, 0], [-4, 0], [-2, 0], [0, 0],
-]);
+export function createRandomMapSeed() {
+  return Math.floor(Math.random() * 0x7fffffff) + 1;
+}
 
-const SOUTH_PATH = buildMirroredHexPath([
-  [-22, 0], [-21, 1], [-22, 2], [-21, 3], [-20, 4], [-19, 5],
-  [-17, 5], [-16, 4], [-15, 3], [-13, 3], [-11, 3], [-10, 4],
-  [-9, 5], [-7, 5], [-5, 5], [-4, 4], [-2, 4], [0, 4],
-]);
-
-export const CONNECTED_PATHS = [
-  {
-    id: 0,
-    name: 'North (P1)',
-    shortName: 'N · P1',
-    tag: 'Balanced',
-    color: '#38bdf8',
-    ...NORTH_PATH,
-  },
-  {
-    id: 1,
-    name: 'Center (P2)',
-    shortName: 'C · P2',
-    tag: 'Fastest',
-    color: '#a78bfa',
-    ...CENTER_PATH,
-  },
-  {
-    id: 2,
-    name: 'South (P3)',
-    shortName: 'S · P3',
-    tag: 'Longest',
-    color: '#34d399',
-    ...SOUTH_PATH,
-  },
+const HEX_DIRS = [
+  [2, 0],   // E
+  [1, -1],  // NE
+  [1, 1],   // SE
+  [-1, -1], // NW
+  [-1, 1],  // SW
+  [-2, 0],  // W
 ];
 
-// Every non-path, non-Core hex on Player's Left Half is buildable!
-// Pre-sorted by multi-lane & path coverage so AI naturally prefers high-value tactical hexes.
-function buildAllPlayableLeftHexes() {
+function isHexAdjacent(a, b) {
+  const ddc = Math.abs(a[0] - b[0]);
+  const dr = Math.abs(a[1] - b[1]);
+  return (dr === 0 && ddc === 2) || (dr === 1 && ddc === 1);
+}
+
+// Canonical fallback left-half paths (guaranteed valid if any randomized walk hits retry cap)
+const FALLBACK_LEFT_PATHS = [
+  [
+    [-22, 0], [-21, -1], [-22, -2], [-21, -3], [-19, -3], [-17, -3],
+    [-16, -4], [-15, -5], [-13, -5], [-11, -5], [-9, -5], [-8, -4],
+    [-6, -4], [-4, -4], [-2, -4], [0, -4],
+  ],
+  [
+    [-22, 0], [-20, 0], [-18, 0], [-16, 0], [-15, -1], [-13, -1],
+    [-12, 0], [-11, 1], [-9, 1], [-8, 0], [-6, 0], [-4, 0], [-2, 0], [0, 0],
+  ],
+  [
+    [-22, 0], [-21, 1], [-22, 2], [-21, 3], [-20, 4], [-19, 5],
+    [-17, 5], [-16, 4], [-15, 3], [-13, 3], [-11, 3], [-10, 4],
+    [-9, 5], [-7, 5], [-5, 5], [-4, 4], [-2, 4], [0, 4],
+  ],
+];
+
+function generateSingleLeftHexPath({
+  rng,
+  prefix,
+  target,
+  minRow,
+  maxRow,
+  minDc,
+  maxSteps,
+  minSteps,
+  forbiddenSet,
+  allowBacktrackX,
+  fallback,
+}) {
+  const [targetDc, targetR] = target;
+  const maxAttempts = 120;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const path = prefix.map((p) => [...p]);
+    const visited = new Set(path.map(([dc, r]) => `${dc},${r}`));
+    let stuck = false;
+
+    while (path.length < maxSteps) {
+      const curr = path[path.length - 1];
+      const [cdc, cr] = curr;
+      if (cdc === targetDc && cr === targetR) break;
+
+      // Also check if we're 1 step from target and meet minSteps
+      const canFinish = isHexAdjacent(curr, target) && path.length + 1 >= minSteps;
+      if (canFinish) {
+        // Ensure target doesn't touch an earlier hex besides curr
+        let touchesEarlier = false;
+        for (let i = 0; i < path.length - 1; i++) {
+          if (isHexAdjacent(target, path[i])) {
+            touchesEarlier = true;
+            break;
+          }
+        }
+        if (!touchesEarlier) {
+          path.push([...target]);
+          break;
+        }
+      }
+
+      const candidates = [];
+      for (const [ddc, dr] of HEX_DIRS) {
+        if (!allowBacktrackX && ddc < 0) continue;
+        const ndc = cdc + ddc;
+        const nr = cr + dr;
+        if (ndc < minDc || ndc > 0) continue;
+        if (nr < minRow || nr > maxRow) continue;
+        if (ndc === 0 && nr !== targetR) continue; // Only hit midline at the exact target hex!
+        const key = `${ndc},${nr}`;
+        if (visited.has(key) || forbiddenSet.has(key)) continue;
+
+        // Prevent self-touching blobs: next hex must NOT touch any earlier hex in path!
+        let touchesEarlier = false;
+        for (let i = 0; i < path.length - 1; i++) {
+          if (isHexAdjacent([ndc, nr], path[i])) {
+            touchesEarlier = true;
+            break;
+          }
+        }
+        if (touchesEarlier) continue;
+
+        // Also ensure remaining distance to target is reachable within remaining step budget
+        const remDc = Math.abs(targetDc - ndc);
+        const remR = Math.abs(targetR - nr);
+        const minHexDist = Math.max(remR, Math.ceil((remDc + remR) / 2));
+        if (path.length + 1 + minHexDist > maxSteps) continue;
+
+        // Weight forward & varied vertical exploration smoothly toward target
+        const prev = path[path.length - 2];
+        const sameDir = prev && ndc - cdc === cdc - prev[0] && nr - cr === cr - prev[1];
+        let weight = ddc > 0 ? 3.2 : 0.7;
+        // Encourage natural bends rather than rigid straight lines, but avoid frantic zigzags
+        if (sameDir) weight *= 1.35;
+        // Pull gently toward target row as we near the midline
+        if (ndc >= -6) {
+          const closerR = Math.abs(targetR - nr) < Math.abs(targetR - cr);
+          const sameR = nr === targetR;
+          if (closerR) weight *= 3.0;
+          else if (sameR) weight *= 2.2;
+          else weight *= 0.25;
+        }
+        // Slight preference for vertical meanders in midfield for distinct maps
+        if (ndc > -19 && ndc < -6 && dr !== 0) {
+          weight *= 1.4;
+        }
+        candidates.push({ hex: [ndc, nr], weight });
+      }
+
+      if (candidates.length === 0) {
+        stuck = true;
+        break;
+      }
+
+      let totalW = 0;
+      for (const c of candidates) totalW += c.weight;
+      let pick = rng() * totalW;
+      let chosen = candidates[candidates.length - 1].hex;
+      for (const c of candidates) {
+        pick -= c.weight;
+        if (pick <= 0) {
+          chosen = c.hex;
+          break;
+        }
+      }
+
+      path.push(chosen);
+      visited.add(`${chosen[0]},${chosen[1]}`);
+    }
+
+    const last = path[path.length - 1];
+    if (!stuck && last[0] === targetDc && last[1] === targetR && path.length >= minSteps) {
+      return path;
+    }
+  }
+
+  return fallback;
+}
+
+function buildAllPlayableLeftHexes(paths) {
   const blocked = new Set([`${CORES.player.dc},${CORES.player.r}`, `${CORES.ai.dc},${CORES.ai.r}`]);
-  for (const path of CONNECTED_PATHS) {
+  for (const path of paths) {
     for (const [dc, r] of path.hexes) blocked.add(`${dc},${r}`);
   }
 
@@ -139,7 +261,7 @@ function buildAllPlayableLeftHexes() {
 
       const lanes = [];
       let coverage = 0;
-      for (const path of CONNECTED_PATHS) {
+      for (const path of paths) {
         let hits = 0;
         for (const pt of path.points) {
           if (Math.hypot(pt.x - x, pt.y - y) <= 108) hits++;
@@ -153,12 +275,111 @@ function buildAllPlayableLeftHexes() {
     }
   }
 
-  // Sort highest tactical coverage first (still deterministic for host/guest sync)
   pads.sort((a, b) => b.lanes.length - a.lanes.length || b.coverage - a.coverage || a.id.localeCompare(b.id));
   return pads;
 }
 
-export const PLAYER_PADS = buildAllPlayableLeftHexes();
+// Procedurally generates a fresh mirrored 3-lane hex map + all open buildable hexes from a seed!
+export function generateHexMap(seed = 202601) {
+  const rng = mulberry32(seed);
+
+  // 1. Center Lane (Fastest, r in [-1, 1], Core (-22,0) -> Midline (0,0))
+  const centerLeft = generateSingleLeftHexPath({
+    rng,
+    prefix: [[-22, 0], [-20, 0]],
+    target: [0, 0],
+    minRow: -1,
+    maxRow: 1,
+    minDc: -20,
+    minSteps: 13,
+    maxSteps: 16,
+    forbiddenSet: new Set(),
+    allowBacktrackX: false,
+    fallback: FALLBACK_LEFT_PATHS[1],
+  });
+
+  // Build 1-hex separation buffer around Center (for dc > -20) so North/South never touch Center!
+  const centerBuffer = new Set();
+  for (const [dc, r] of centerLeft) {
+    centerBuffer.add(`${dc},${r}`);
+    if (dc >= -19) {
+      for (const [ddc, dr] of HEX_DIRS) {
+        centerBuffer.add(`${dc + ddc},${r + dr}`);
+      }
+    }
+  }
+
+  // 2. North Lane (Cyan, r in [-5, -2], Core (-22,0) -> Midline (0,-4))
+  const northStart = rng() < 0.5
+    ? [[-22, 0], [-21, -1], [-22, -2], [-21, -3]]
+    : [[-22, 0], [-21, -1], [-20, -2], [-19, -3]];
+  const northLeft = generateSingleLeftHexPath({
+    rng,
+    prefix: northStart,
+    target: [0, -4],
+    minRow: -5,
+    maxRow: -2,
+    minDc: -22,
+    minSteps: 15,
+    maxSteps: 20,
+    forbiddenSet: centerBuffer,
+    allowBacktrackX: true,
+    fallback: FALLBACK_LEFT_PATHS[0],
+  });
+
+  // 3. South Lane (Emerald, r in [2, 5], Core (-22,0) -> Midline (0,4))
+  const southStart = rng() < 0.5
+    ? [[-22, 0], [-21, 1], [-22, 2], [-21, 3]]
+    : [[-22, 0], [-21, 1], [-20, 2], [-19, 3]];
+  const southLeft = generateSingleLeftHexPath({
+    rng,
+    prefix: southStart,
+    target: [0, 4],
+    minRow: 2,
+    maxRow: 5,
+    minDc: -22,
+    minSteps: 16,
+    maxSteps: 21,
+    forbiddenSet: centerBuffer,
+    allowBacktrackX: true,
+    fallback: FALLBACK_LEFT_PATHS[2],
+  });
+
+  const paths = [
+    {
+      id: 0,
+      name: 'North (P1)',
+      shortName: 'N · P1',
+      tag: 'North',
+      color: '#38bdf8',
+      ...buildMirroredHexPath(northLeft),
+    },
+    {
+      id: 1,
+      name: 'Center (P2)',
+      shortName: 'C · P2',
+      tag: 'Center',
+      color: '#a78bfa',
+      ...buildMirroredHexPath(centerLeft),
+    },
+    {
+      id: 2,
+      name: 'South (P3)',
+      shortName: 'S · P3',
+      tag: 'South',
+      color: '#34d399',
+      ...buildMirroredHexPath(southLeft),
+    },
+  ];
+
+  const playerPads = buildAllPlayableLeftHexes(paths);
+  return { seed, paths, playerPads };
+}
+
+// Default initial map exports (canonical fallback layout for docs/tools)
+const DEFAULT_MAP = generateHexMap(202601);
+export const CONNECTED_PATHS = DEFAULT_MAP.paths;
+export const PLAYER_PADS = DEFAULT_MAP.playerPads;
 
 // 3 Tower Types — balanced combat scaling + strong Energy generator / salvage upgrades
 export const TOWERS = {

@@ -17,7 +17,7 @@ Built with vanilla HTML5 Canvas & ES Modules — zero build step, flat-vector gr
 
 ## How a Round Plays
 
-Both sides defend a **20 HP Core** at opposite ends of 3 connected lanes (**North**, **Center**, **South**) using one shared gold economy for **both offense and defense**:
+Both sides defend a **20 HP Hex Core** at opposite ends of 3 **procedurally generated, mirrored hex lanes** (**North**, **Center**, **South**—fresh every match, synced across Host & Guest in 2P) using one shared gold economy for **both offense and defense**:
 
 | 1. Prep & Program | 2. Clash & React | 3. Upgrade & Scale |
 |---|---|---|

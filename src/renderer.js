@@ -8,7 +8,7 @@ import {
   TOWERS,
   UNITS,
   hexToWorld,
-} from './config.js?v=24';
+} from './config.js?v=25';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -338,7 +338,7 @@ export class GameRenderer {
   drawHexBackgroundGrid(ctx) {
     const rHex = HEX_GRID.radius;
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.095)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.13)';
     ctx.lineWidth = 1;
 
     for (let r = HEX_GRID.minRow - 1; r <= HEX_GRID.maxRow + 1; r++) {
@@ -366,57 +366,56 @@ export class GameRenderer {
   }
 
   drawConnectedPaths(ctx, engine) {
-    const outerR = HEX_GRID.radius; // 26px — fills the entire hex cell edge-to-edge
-    const innerR = HEX_GRID.radius - 1.8; // 24.2px — flat edge length = 24.2px, exact match to connector width!
-    const rimColors = ['#296082', '#4c4680', '#24645c']; // solid lane-tinted outer rims (zero alpha-stacking seams)
+    const rHex = HEX_GRID.radius; // 26px — exact max flat-edge hex connector width
+    const rimColors = ['#296082', '#4c4680', '#24645c']; // lane-tinted bevel border
 
-    // 1. Outer lane-tinted hex corridor rim (fills every hex & full-width connector to exact hex edges)
+    // 1. Subtle darkened hex-tile underlay (Option C Hybrid Tint: marks path-occupied hexes softly)
     for (const path of engine.paths) {
-      const pts = path.points;
-      const rimColor = rimColors[path.id] || '#334155';
       ctx.save();
-      ctx.fillStyle = rimColor;
-      ctx.strokeStyle = rimColor;
-      ctx.lineWidth = outerR;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      ctx.stroke();
-      for (const p of pts) {
-        drawPolygon(ctx, p.x, p.y, outerR, 6, Math.PI / 6);
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.42)';
+      for (const p of path.points) {
+        drawPolygon(ctx, p.x, p.y, rHex - 0.5, 6, Math.PI / 6);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // 2. Seamless merged interior road fill (full flat-edge width = innerR, erases all internal seams!)
+    // 2. Crisp 26px hex-beveled parallel outer rim (maximizes connector width, parallel to marching ants)
+    for (const path of engine.paths) {
+      const pts = path.points;
+      ctx.save();
+      ctx.strokeStyle = rimColors[path.id] || '#334155';
+      ctx.lineWidth = rHex;
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'bevel';
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Merged 22.6px hex-beveled flat interior road corridor
     ctx.save();
-    ctx.fillStyle = '#1e293b';
     ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = innerR;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    ctx.lineWidth = rHex - 3.4;
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'bevel';
     for (const path of engine.paths) {
       const pts = path.points;
       ctx.beginPath();
       pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
-      for (const p of pts) {
-        drawPolygon(ctx, p.x, p.y, innerR, 6, Math.PI / 6);
-        ctx.fill();
-      }
     }
     ctx.restore();
 
-    // 3. Animated marching-ants colored lane centerline
+    // 4. Animated marching-ants colored lane centerline
     for (const path of engine.paths) {
       const pts = path.points;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.strokeStyle = path.color;
-      ctx.globalAlpha = 0.56;
+      ctx.globalAlpha = 0.62;
       ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 10]);
       ctx.lineDashOffset = -engine.time * 24;
@@ -428,14 +427,14 @@ export class GameRenderer {
   }
 
   drawPads(ctx, engine, sideState, interactive) {
-    const padR = HEX_GRID.radius - 2.2;
+    const padR = HEX_GRID.radius - 0.5;
     for (const pad of sideState.pads) {
       const occupied = pad.towerId !== null;
       const isSelected = interactive && !occupied && engine.selectedPadId === pad.id;
       const isHovered = interactive && (engine.hoverPadId === pad.id || isSelected);
 
-      // Keep opponent's empty hexes ultra-clean (they already appear in the background hex lattice)
-      if (!interactive && !occupied) continue;
+      // Keep empty hexes visually identical across both halves (clean single-outline lattice, no nested inner hex!)
+      if (!occupied && !isHovered && !isSelected) continue;
 
       const canAfford =
         isSelected ||
@@ -448,22 +447,16 @@ export class GameRenderer {
       ctx.fillStyle = occupied
         ? 'rgba(15, 23, 42, 0.88)'
         : isSelected
-          ? 'rgba(34, 211, 238, 0.3)'
-          : isHovered
-            ? canAfford
-              ? 'rgba(34, 211, 238, 0.24)'
-              : 'rgba(244, 63, 94, 0.22)'
-            : 'rgba(15, 23, 42, 0.36)';
+          ? 'rgba(34, 211, 238, 0.28)'
+          : canAfford
+            ? 'rgba(34, 211, 238, 0.22)'
+            : 'rgba(244, 63, 94, 0.22)';
       ctx.strokeStyle = occupied
-        ? 'rgba(148, 163, 184, 0.3)'
-        : isSelected
+        ? 'rgba(148, 163, 184, 0.32)'
+        : isSelected || canAfford
           ? '#22d3ee'
-          : isHovered
-            ? canAfford
-              ? '#22d3ee'
-              : '#f43f5e'
-            : 'rgba(56, 189, 248, 0.14)';
-      ctx.lineWidth = isSelected ? 2.4 : isHovered ? 2 : 1;
+          : '#f43f5e';
+      ctx.lineWidth = isSelected ? 2.4 : isHovered ? 2 : 1.2;
 
       drawPolygon(ctx, pad.wx, pad.wy, padR, 6, Math.PI / 6);
       ctx.fill();

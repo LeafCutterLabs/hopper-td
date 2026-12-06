@@ -10,16 +10,18 @@ import {
   TOWERS,
   UNIT_TIERS,
   UNITS,
+  createRandomMapSeed,
   evaluateHopperSynergies,
+  generateHexMap,
   getRpsMultiplier,
-} from './config.js?v=24';
-import { sfx } from './audio.js?v=24';
+} from './config.js?v=25';
+import { sfx } from './audio.js?v=25';
 
 let nextId = 1;
 const uid = () => nextId++;
 
-function buildConnectedPaths() {
-  return CONNECTED_PATHS.map((path) => {
+function buildConnectedPaths(rawPaths = CONNECTED_PATHS) {
+  return rawPaths.map((path) => {
     const pts = path.points;
     const segments = [];
     let totalLen = 0;
@@ -59,8 +61,8 @@ function samplePath(pathObj, dist, reverse = false) {
   return { x: last.x, y: last.y, angle: reverse ? Math.PI : 0 };
 }
 
-function createPadsForSide(side) {
-  return PLAYER_PADS.map((p) => ({
+function createPadsForSide(side, playerPads = PLAYER_PADS) {
+  return playerPads.map((p) => ({
     id: `${side}_${p.id}`,
     wx: side === 'player' ? p.x : CANVAS_W - p.x,
     wy: p.y,
@@ -69,7 +71,7 @@ function createPadsForSide(side) {
   }));
 }
 
-function createSideState(side) {
+function createSideState(side, playerPads = PLAYER_PADS) {
   return {
     side,
     hp: GAME_CONFIG.startingHP,
@@ -81,9 +83,9 @@ function createSideState(side) {
     clashWins: 0,
     sentCount: 0,
     core: { ...CORES[side], hitFlash: 0 },
-    pads: createPadsForSide(side),
+    pads: createPadsForSide(side, playerPads),
     towers: [],
-    slotLevel: 1, // Lv 1..5 -> 3, 5, 7, 9, 12 max units per wave!
+    slotLevel: 1, // Lv 1..5 -> 3, 5, 7, 9, 11 max units per wave!
     unitTiers: { striker: 1, breaker: 1, bulwark: 1 }, // Independent Tier I..IV per unit!
     hopper: [], // slots planned for current round (locked during battle!)
     deployQueue: [], // active units still waiting to step out of Core this round
@@ -97,11 +99,24 @@ export class GameEngine {
     this.difficultyId = difficultyId;
     this.mode = 'solo'; // 'solo' | 'pvp_host' | 'pvp_guest'
     this.localSide = 'player'; // 'player' for solo & host; 'ai' for guest
-    this.paths = buildConnectedPaths();
+    this.mapSeed = 0;
+    this.playerPads = PLAYER_PADS;
+    this.paths = buildConnectedPaths(CONNECTED_PATHS);
     this.reset(difficultyId, 'solo');
   }
 
-  reset(difficultyId = this.difficultyId, mode = this.mode) {
+  applyMapSeed(seed) {
+    const map = generateHexMap(seed);
+    this.mapSeed = map.seed;
+    this.paths = buildConnectedPaths(map.paths);
+    this.playerPads = map.playerPads;
+    if (this.sides) {
+      this.sides.player.pads = createPadsForSide('player', this.playerPads);
+      this.sides.ai.pads = createPadsForSide('ai', this.playerPads);
+    }
+  }
+
+  reset(difficultyId = this.difficultyId, mode = this.mode, mapSeed = createRandomMapSeed()) {
     this.difficultyId = difficultyId;
     this.mode = mode;
     this.localSide = mode === 'pvp_guest' ? 'ai' : 'player';
@@ -110,6 +125,12 @@ export class GameEngine {
     this.speed = 1;
     this.paused = false;
     this.winner = null;
+
+    // Generate a fresh random mirrored hex map once per game (persists across all waves!)
+    const map = generateHexMap(mapSeed);
+    this.mapSeed = map.seed;
+    this.paths = buildConnectedPaths(map.paths);
+    this.playerPads = map.playerPads;
 
     // Round/Wave state machine: 'prep' -> 'battle' -> 'intermission' -> 'prep'
     this.round = 1;
@@ -122,8 +143,8 @@ export class GameEngine {
     this.bannerTimer = 1.4;
 
     this.sides = {
-      player: createSideState('player'),
-      ai: createSideState('ai'),
+      player: createSideState('player', this.playerPads),
+      ai: createSideState('ai', this.playerPads),
     };
 
     // Shared active units array on the connected 3-path battlefield
@@ -1329,6 +1350,7 @@ export class GameEngine {
     };
 
     return {
+      mapSeed: this.mapSeed,
       round: this.round,
       phase: this.phase,
       waveElapsed: Math.round(this.waveElapsed * 100) / 100,
@@ -1394,6 +1416,9 @@ export class GameEngine {
   // Apply authoritative Host snapshot on Guest client
   applyHostSnapshot(snap) {
     if (!snap) return;
+    if (snap.mapSeed && snap.mapSeed !== this.mapSeed) {
+      this.applyMapSeed(snap.mapSeed);
+    }
     const prevPhase = this.phase;
     const prevWinner = this.winner;
     const prevMyHp = this.sides.ai.hp;
