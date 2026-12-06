@@ -707,13 +707,9 @@ body {
    ========================================================= */
 .seq-toolbar {
   display: grid;
-  grid-template-columns: 12px repeat(8, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 5px;
   align-items: stretch;
-}
-
-.seq-toolbar-spacer {
-  width: 12px;
 }
 
 /* display: contents places the 3 .unit-group items directly into Columns 1, 2, and 3! */
@@ -886,7 +882,7 @@ body {
 }
 
 .icon-mini-btn {
-  grid-column: 7;
+  grid-column: 6;
   width: 100%;
   background: rgba(244, 63, 94, 0.14);
   border: 1px solid rgba(244, 63, 94, 0.38);
@@ -907,7 +903,7 @@ body {
 }
 
 .play-col {
-  grid-column: 8 / span 2;
+  grid-column: 7 / span 2;
   width: 100%;
   display: flex;
   align-items: stretch;
@@ -943,13 +939,9 @@ body {
 /* 3 x 8 STEP-SEQUENCER GRID + TOP BEAT LED STRIP */
 .seq-grid {
   display: grid;
-  grid-template-columns: 12px repeat(8, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 5px;
   align-items: center;
-}
-
-.seq-led-spacer {
-  height: 6px;
 }
 
 .seq-beat-led {
@@ -971,17 +963,6 @@ body {
 .seq-beat-led.active.has-hit {
   background: #fde047;
 }
-
-.seq-lane-bar {
-  width: 6px;
-  height: 26px;
-  border-radius: 999px;
-  margin: 0 auto;
-}
-
-.seq-lane-bar.lane-0 { background: #38bdf8; }
-.seq-lane-bar.lane-1 { background: #a78bfa; }
-.seq-lane-bar.lane-2 { background: #34d399; }
 
 .seq-cell {
   position: relative;
@@ -1097,13 +1078,8 @@ body {
   /* Portrait Mobile: snaps cleanly to the exact 8 step columns (Row 1: 4 x 2-step cards [3 units + slots]; Row 2: 2-step clear + 6-step play!) */
   .seq-toolbar,
   .seq-grid {
-    grid-template-columns: 12px repeat(8, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     gap: 4px;
-  }
-
-  .seq-toolbar-spacer {
-    grid-column: 1;
-    grid-row: 1 / span 2;
   }
 
   .unit-group {
@@ -1147,12 +1123,12 @@ body {
   }
 
   .icon-mini-btn {
-    grid-column: 2 / span 2;
+    grid-column: 1 / span 2;
     height: 34px;
   }
 
   .play-col {
-    grid-column: 4 / span 6;
+    grid-column: 3 / span 6;
   }
 
   .play-btn {

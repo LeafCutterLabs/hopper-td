@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=21';
-import { GameEngine } from './game.js?v=21';
-import { GameRenderer } from './renderer.js?v=21';
-import { sfx } from './audio.js?v=21';
+} from './config.js?v=22';
+import { GameEngine } from './game.js?v=22';
+import { GameRenderer } from './renderer.js?v=22';
+import { sfx } from './audio.js?v=22';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=21';
+} from './net.js?v=22';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -444,10 +444,6 @@ function initSequencerGrid() {
   seqCells.length = 0;
   seqBeatLeds.length = 0;
 
-  const spacer = document.createElement('div');
-  spacer.className = 'seq-led-spacer';
-  elSeqGrid.appendChild(spacer);
-
   for (let beat = 0; beat < GAME_CONFIG.hopperBeats; beat++) {
     const led = document.createElement('div');
     led.className = `seq-beat-led${beat % 4 === 0 ? ' downbeat' : ''}`;
@@ -456,10 +452,6 @@ function initSequencerGrid() {
   }
 
   for (let lane = 0; lane < 3; lane++) {
-    const bar = document.createElement('div');
-    bar.className = `seq-lane-bar lane-${lane}`;
-    elSeqGrid.appendChild(bar);
-
     for (let beat = 0; beat < GAME_CONFIG.hopperBeats; beat++) {
       const cell = document.createElement('div');
       cell.className = 'seq-cell';

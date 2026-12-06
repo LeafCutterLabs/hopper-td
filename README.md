@@ -55,7 +55,7 @@ Defend your left half across **14 tactical hex pads**—12 lane-dedicated midfie
 
 ## The 3×8 Musical Step-Sequencer
 
-Instead of spamming a single send button, you compose waves like a drum machine across **3 color-coded lanes × 8 time beats** (`0.6s` per step). Each unit triggers a harmonic lane-pitched synth note as the 8-LED playhead sweeps across the bar—and smart patterns unlock **automatic Wave Synergies**.
+Instead of spamming a single send button, you compose waves like a drum machine across **3 lane rows × 8 time beats** (`0.6s` per step). Each unit triggers a harmonic lane-pitched synth note as the 8-LED playhead sweeps across the bar—and smart patterns unlock **automatic Wave Synergies**.
 
 <p align="center">
   <img src="docs/assets/sequencer-hopper.svg" alt="Hopper TD 3x8 Musical Step-Sequencer" width="100%" />
