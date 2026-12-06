@@ -1,0 +1,334 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1124 510" width="1124" height="510">
+  <defs>
+    <clipPath id="board-clip">
+      <rect x="0" y="0" width="1124" height="460" rx="14" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Dark Card Frame -->
+  <rect x="0" y="0" width="1124" height="510" rx="16" fill="#070b14" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Battlefield Viewport (Exact 1124x460 world coordinates from src/config.js) -->
+  <g clip-path="url(#board-clip)">
+    <!-- Base Arena Fill -->
+    <rect x="0" y="0" width="1124" height="460" fill="#090e1a" />
+    <!-- Territory Washes (Left Cyan = You, Right Coral = Opponent) -->
+    <rect x="0" y="0" width="562" height="460" fill="#38bdf8" fill-opacity="0.045" />
+    <rect x="562" y="0" width="562" height="460" fill="#fb7185" fill-opacity="0.045" />
+
+    <!-- Tactical 32px Grid -->
+    <g stroke="#94a3b8" stroke-opacity="0.06" stroke-width="1">
+      <line x1="64" y1="0" x2="64" y2="460" /><line x1="128" y1="0" x2="128" y2="460" />
+      <line x1="192" y1="0" x2="192" y2="460" /><line x1="256" y1="0" x2="256" y2="460" />
+      <line x1="320" y1="0" x2="320" y2="460" /><line x1="384" y1="0" x2="384" y2="460" />
+      <line x1="448" y1="0" x2="448" y2="460" /><line x1="512" y1="0" x2="512" y2="460" />
+      <line x1="626" y1="0" x2="626" y2="460" /><line x1="690" y1="0" x2="690" y2="460" />
+      <line x1="754" y1="0" x2="754" y2="460" /><line x1="818" y1="0" x2="818" y2="460" />
+      <line x1="882" y1="0" x2="882" y2="460" /><line x1="946" y1="0" x2="946" y2="460" />
+      <line x1="1010" y1="0" x2="1010" y2="460" /><line x1="1074" y1="0" x2="1074" y2="460" />
+      <line x1="0" y1="64" x2="1124" y2="64" /><line x1="0" y1="128" x2="1124" y2="128" />
+      <line x1="0" y1="192" x2="1124" y2="192" /><line x1="0" y1="256" x2="1124" y2="256" />
+      <line x1="0" y1="320" x2="1124" y2="320" /><line x1="0" y1="384" x2="1124" y2="384" />
+    </g>
+
+    <!-- Midline Frontier -->
+    <line x1="562" y1="0" x2="562" y2="460" stroke="#94a3b8" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="6 6" />
+
+    <!-- Connected 3 Paths (Exact coordinates from CONNECTED_PATHS) -->
+    <!-- Wide Road Beds -->
+    <g fill="none" stroke="#1e293b" stroke-opacity="0.92" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="52,230 52,108 150,108 196,48 356,48 406,90 562,90 718,90 768,48 928,48 974,108 1072,108 1072,230" />
+      <polyline points="52,230 170,230 235,192 345,266 425,230 562,230 699,230 779,266 889,192 954,230 1072,230" />
+      <polyline points="52,230 52,398 118,398 152,342 242,342 274,416 386,416 432,372 562,372 692,372 738,416 850,416 882,342 972,342 1006,398 1072,398 1072,230" />
+    </g>
+    <!-- Colored Dashed Lane Rails -->
+    <g fill="none" stroke-opacity="0.55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 10">
+      <polyline stroke="#38bdf8" points="52,230 52,108 150,108 196,48 356,48 406,90 562,90 718,90 768,48 928,48 974,108 1072,108 1072,230" />
+      <polyline stroke="#a78bfa" points="52,230 170,230 235,192 345,266 425,230 562,230 699,230 779,266 889,192 954,230 1072,230" />
+      <polyline stroke="#34d399" points="52,230 52,398 118,398 152,342 242,342 274,416 386,416 432,372 562,372 692,372 738,416 850,416 882,342 972,342 1006,398 1072,398 1072,230" />
+    </g>
+
+    <!-- Range Overlay for Selected Prism Spire on nc1 (126, 170) -->
+    <circle cx="126" cy="170" r="146" fill="#c084fc" fill-opacity="0.05" stroke="#c084fc" stroke-opacity="0.4" stroke-width="1.4" stroke-dasharray="6 4" />
+
+    <!-- Player Pads (Left Half, exact PLAYER_PADS coords) -->
+    <!-- Empty single-lane pads -->
+    <g fill="#1e293b" fill-opacity="0.72" stroke="#94a3b8" stroke-opacity="0.36" stroke-width="1.3">
+      <!-- n1 (112,68) -->
+      <polygon points="125.9,76 112,84 98.1,76 98.1,60 112,52 125.9,60" />
+      <!-- n3 (468,52) -->
+      <polygon points="481.9,60 468,68 454.1,60 454.1,44 468,36 481.9,44" />
+      <!-- n4 (386,128) -->
+      <polygon points="399.9,136 386,144 372.1,136 372.1,120 386,112 399.9,120" />
+      <!-- c1 (248,158) -->
+      <polygon points="261.9,166 248,174 234.1,166 234.1,150 248,142 261.9,150" />
+      <!-- c3 (472,186) -->
+      <polygon points="485.9,194 472,202 458.1,194 458.1,178 472,170 485.9,178" />
+      <!-- c4 (476,274) -->
+      <polygon points="489.9,282 476,290 462.1,282 462.1,266 476,258 489.9,266" />
+      <!-- s1 (196,398) -->
+      <polygon points="209.9,406 196,414 182.1,406 182.1,390 196,382 209.9,390" />
+      <!-- s3 (482,416) -->
+      <polygon points="495.9,424 482,432 468.1,424 468.1,408 482,400 495.9,408" />
+      <!-- s4 (392,332) -->
+      <polygon points="405.9,340 392,348 378.1,340 378.1,324 392,316 405.9,324" />
+    </g>
+    <!-- Empty Gold-Rimmed Dual-Lane Fallback Pad cs1 (118, 294) -->
+    <polygon points="131.9,302 118,310 104.1,302 104.1,286 118,278 131.9,286" fill="#1e293b" fill-opacity="0.8" stroke="#facc15" stroke-opacity="0.65" stroke-width="1.6" />
+    <!-- Plus markers on empty left pads -->
+    <g stroke="#94a3b8" stroke-opacity="0.45" stroke-width="1.5">
+      <line x1="108" y1="68" x2="116" y2="68" /><line x1="112" y1="64" x2="112" y2="72" />
+      <line x1="464" y1="52" x2="472" y2="52" /><line x1="468" y1="48" x2="468" y2="56" />
+      <line x1="382" y1="128" x2="390" y2="128" /><line x1="386" y1="124" x2="386" y2="132" />
+      <line x1="244" y1="158" x2="252" y2="158" /><line x1="248" y1="154" x2="248" y2="162" />
+      <line x1="468" y1="186" x2="476" y2="186" /><line x1="472" y1="182" x2="472" y2="190" />
+      <line x1="472" y1="274" x2="480" y2="274" /><line x1="476" y1="270" x2="476" y2="278" />
+      <line x1="114" y1="294" x2="122" y2="294" /><line x1="118" y1="290" x2="118" y2="298" />
+      <line x1="192" y1="398" x2="200" y2="398" /><line x1="196" y1="394" x2="196" y2="402" />
+      <line x1="478" y1="416" x2="486" y2="416" /><line x1="482" y1="412" x2="482" y2="420" />
+      <line x1="388" y1="332" x2="396" y2="332" /><line x1="392" y1="328" x2="392" y2="336" />
+    </g>
+
+    <!-- Occupied Left Pads -->
+    <g fill="#0f172a" fill-opacity="0.9" stroke="#94a3b8" stroke-opacity="0.3" stroke-width="1.3">
+      <!-- n2 (276,88) -->
+      <polygon points="289.9,96 276,104 262.1,96 262.1,80 276,72 289.9,80" />
+      <!-- nc1 (126,170) -->
+      <polygon points="139.9,178 126,186 112.1,178 112.1,162 126,154 139.9,162" stroke="#facc15" stroke-opacity="0.65" />
+      <!-- c2 (294,282) -->
+      <polygon points="307.9,290 294,298 280.1,290 280.1,274 294,266 307.9,274" />
+      <!-- s2 (334,374) -->
+      <polygon points="347.9,382 334,390 320.1,382 320.1,366 334,358 347.9,366" />
+    </g>
+
+    <!-- Opponent Pads (Right Half, mirrored X = 1124 - x) -->
+    <g fill="#1e293b" fill-opacity="0.65" stroke="#94a3b8" stroke-opacity="0.28" stroke-width="1.2">
+      <polygon points="1025.9,76 1012,84 998.1,76 998.1,60 1012,52 1025.9,60" />
+      <polygon points="861.9,96 848,104 834.1,96 834.1,80 848,72 861.9,80" />
+      <polygon points="669.9,60 656,68 642.1,60 642.1,44 656,36 669.9,44" />
+      <polygon points="751.9,136 738,144 724.1,136 724.1,120 738,112 751.9,120" />
+      <polygon points="1011.9,178 998,186 984.1,178 984.1,162 998,154 1011.9,162" stroke="#facc15" stroke-opacity="0.45" />
+      <polygon points="889.9,166 876,174 862.1,166 862.1,150 876,142 889.9,150" />
+      <polygon points="843.9,290 830,298 816.1,290 816.1,274 830,266 843.9,274" />
+      <polygon points="665.9,194 652,202 638.1,194 638.1,178 652,170 665.9,178" />
+      <polygon points="661.9,282 648,290 634.1,282 634.1,266 648,258 661.9,266" />
+      <polygon points="1019.9,302 1006,310 992.1,302 992.1,286 1006,278 1019.9,286" stroke="#facc15" stroke-opacity="0.45" />
+      <polygon points="941.9,406 928,414 914.1,406 914.1,390 928,382 941.9,390" />
+      <polygon points="803.9,382 790,390 776.1,382 776.1,366 790,358 803.9,366" />
+      <polygon points="655.9,424 642,432 628.1,424 628.1,408 642,400 655.9,408" />
+      <polygon points="745.9,340 732,348 718.1,340 718.1,324 732,316 745.9,324" />
+    </g>
+
+    <!-- PLAYER TOWERS -->
+    <!-- 1. Pulse Turret Lv2 on n2 (276, 88) -->
+    <g transform="translate(276,88)">
+      <circle cx="0" cy="0" r="16" fill="none" stroke="#fde047" stroke-opacity="0.55" stroke-width="1.6" />
+      <rect x="-11" y="-11" width="22" height="22" fill="#1e293b" stroke="#22d3ee" stroke-width="2" />
+      <g transform="rotate(-18)">
+        <rect x="0" y="-3" width="14" height="6" fill="#a5f3fc" />
+      </g>
+      <circle cx="-3" cy="14" r="2.2" fill="#fde047" />
+      <circle cx="3" cy="14" r="2.2" fill="#fde047" />
+    </g>
+
+    <!-- 2. Prism Spire Lv2 (Selected!) on nc1 (126, 170) -->
+    <g transform="translate(126,170)">
+      <circle cx="0" cy="0" r="19" fill="none" stroke="#ffffff" stroke-width="2" />
+      <circle cx="0" cy="0" r="16" fill="none" stroke="#fde047" stroke-opacity="0.55" stroke-width="1.6" />
+      <polygon points="0,-13 11.3,6.5 -11.3,6.5" fill="#1e293b" stroke="#c084fc" stroke-width="2" />
+      <polygon points="8,0 2,5 -4,0 2,-5" fill="#f3e8ff" />
+      <circle cx="-3" cy="14" r="2.2" fill="#fde047" />
+      <circle cx="3" cy="14" r="2.2" fill="#fde047" />
+    </g>
+    <!-- On-map Upgrade & Sell Pills on Selected Prism Spire -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-weight="800" text-anchor="middle" dominant-baseline="central">
+      <rect x="102" y="131" width="48" height="20" rx="10" fill="#eab308" stroke="#fef08a" stroke-width="1.5" />
+      <text x="126" y="141" font-size="11" fill="#090e1a">-106</text>
+      <rect x="102" y="189" width="48" height="20" rx="10" fill="#be123c" stroke="#fda4af" stroke-width="1.4" />
+      <text x="126" y="199" font-size="10.5" fill="#ffe4e6">+94</text>
+    </g>
+
+    <!-- 3. Mortar Cannon Lv1 on c2 (294, 282) -->
+    <g transform="translate(294,282)">
+      <polygon points="12,5 5,12 -5,12 -12,5 -12,-5 -5,-12 5,-12 12,-5" fill="#1e293b" stroke="#f59e0b" stroke-width="2" />
+      <g transform="rotate(-22)">
+        <rect x="-2" y="-5" width="13" height="10" fill="#fde68a" />
+      </g>
+      <circle cx="0" cy="14" r="2.2" fill="#e2e8f0" />
+    </g>
+
+    <!-- 4. Pulse Turret Lv1 on s2 (334, 374) -->
+    <g transform="translate(334,374)">
+      <rect x="-11" y="-11" width="22" height="22" fill="#1e293b" stroke="#22d3ee" stroke-width="2" />
+      <g transform="rotate(14)">
+        <rect x="0" y="-3" width="14" height="6" fill="#a5f3fc" />
+      </g>
+      <circle cx="0" cy="14" r="2.2" fill="#e2e8f0" />
+    </g>
+
+    <!-- OPPONENT TOWERS -->
+    <!-- Enemy Pulse on mirrored n2 (848, 88) -->
+    <g transform="translate(848,88)">
+      <rect x="-11" y="-11" width="22" height="22" fill="#1e293b" stroke="#22d3ee" stroke-width="2" />
+      <g transform="rotate(168)">
+        <rect x="0" y="-3" width="14" height="6" fill="#a5f3fc" />
+      </g>
+      <circle cx="0" cy="14" r="2.2" fill="#e2e8f0" />
+    </g>
+    <!-- Enemy Mortar Lv2 on mirrored c3 (652, 186) with EMP disrupt ring! -->
+    <g transform="translate(652,186)">
+      <circle cx="0" cy="0" r="17" fill="none" stroke="#e879f9" stroke-width="2" stroke-dasharray="3 3" />
+      <polygon points="12,5 5,12 -5,12 -12,5 -12,-5 -5,-12 5,-12 12,-5" fill="#1e293b" stroke="#f59e0b" stroke-width="2" />
+      <g transform="rotate(155)">
+        <rect x="-2" y="-5" width="13" height="10" fill="#fde68a" />
+      </g>
+      <circle cx="-3" cy="14" r="2.2" fill="#fde047" />
+      <circle cx="3" cy="14" r="2.2" fill="#fde047" />
+    </g>
+    <!-- Enemy Prism on mirrored s2 (790, 374) -->
+    <g transform="translate(790,374)">
+      <polygon points="0,-13 11.3,6.5 -11.3,6.5" fill="#1e293b" stroke="#c084fc" stroke-width="2" />
+      <polygon points="-8,0 -2,5 4,0 -2,-5" fill="#f3e8ff" />
+      <circle cx="0" cy="14" r="2.2" fill="#e2e8f0" />
+    </g>
+
+    <!-- COMBAT EFFECTS (Beams, Projectiles, Splash, EMP, Clash Starburst) -->
+    <!-- Prism Beam from nc1 (126,170) to Enemy Bulwark on Center (252,202) -->
+    <line x1="126" y1="170" x2="252" y2="202" stroke="#c084fc" stroke-width="5" stroke-opacity="0.85" />
+    <line x1="126" y1="170" x2="252" y2="202" stroke="#ffffff" stroke-width="1.8" />
+    <!-- Pulse Bolts -->
+    <circle cx="318" cy="70" r="3.4" fill="#22d3ee" />
+    <circle cx="350" cy="59" r="3.4" fill="#22d3ee" />
+    <!-- Mortar Splash Ring on Center Lane -->
+    <circle cx="406" cy="238" r="32" fill="#f59e0b" fill-opacity="0.14" stroke="#f59e0b" stroke-opacity="0.75" stroke-width="2.2" />
+    <!-- Breaker EMP Ring near Enemy Mortar -->
+    <circle cx="634" cy="230" r="56" fill="#e879f9" fill-opacity="0.08" stroke="#e879f9" stroke-opacity="0.55" stroke-width="1.8" stroke-dasharray="5 5" />
+
+    <!-- UNITS ON LANES -->
+    <!-- North Lane Clash near Midline: Player Striker (542,90) vs Enemy Breaker (580,90) -->
+    <g transform="translate(542,90)">
+      <circle cx="0" cy="0" r="13" fill="none" stroke="#22d3ee" stroke-width="2.2" />
+      <polygon points="10.5,0 -5.5,9 -5.5,-9" fill="#38bdf8" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#090e1a" />
+      <rect x="-10" y="-18" width="17" height="3.5" fill="#38bdf8" />
+      <circle cx="0" cy="17" r="2" fill="#fde047" />
+    </g>
+    <g transform="translate(580,90)">
+      <circle cx="0" cy="0" r="13.5" fill="none" stroke="#fb7185" stroke-width="2.2" />
+      <polygon points="-11.5,0 0,11.5 11.5,0 0,-11.5" fill="#e879f9" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-11" y="-19" width="22" height="3.5" fill="#090e1a" />
+      <rect x="-11" y="-19" width="12" height="3.5" fill="#fb7185" />
+    </g>
+    <!-- Clash Starburst X -->
+    <g stroke="#fde047" stroke-width="2.6" stroke-linecap="round">
+      <line x1="552" y1="82" x2="570" y2="98" />
+      <line x1="570" y1="82" x2="552" y2="98" />
+    </g>
+
+    <!-- North Lane Trailing Player Striker (448,90) -->
+    <g transform="translate(448,90)">
+      <circle cx="0" cy="0" r="12.7" fill="none" stroke="#22d3ee" stroke-width="1.7" />
+      <polygon points="10.5,0 -5.5,9 -5.5,-9" fill="#38bdf8" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#090e1a" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#38bdf8" />
+    </g>
+
+    <!-- Center Lane: Enemy Bulwark slowed by Prism (252,202) -->
+    <g transform="translate(252,202)">
+      <circle cx="0" cy="0" r="15.2" fill="none" stroke="#fb7185" stroke-width="1.8" />
+      <polygon points="12,0 6,10.4 -6,10.4 -12,0 -6,-10.4 6,-10.4" fill="#93c5fd" stroke="#fed7aa" stroke-width="2" />
+      <rect x="-12" y="-21" width="24" height="3.5" fill="#090e1a" />
+      <rect x="-12" y="-21" width="15" height="3.5" fill="#fb7185" />
+    </g>
+    <!-- Center Lane: Player Breaker pushing past midline (634,230) -->
+    <g transform="translate(634,230)">
+      <circle cx="0" cy="0" r="13.7" fill="none" stroke="#22d3ee" stroke-width="1.8" />
+      <polygon points="11.5,0 0,11.5 -11.5,0 0,-11.5" fill="#e879f9" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-11" y="-19" width="22" height="3.5" fill="#090e1a" />
+      <rect x="-11" y="-19" width="19" height="3.5" fill="#38bdf8" />
+      <circle cx="-2.5" cy="18" r="2" fill="#fde047" />
+      <circle cx="2.5" cy="18" r="2" fill="#fde047" />
+    </g>
+
+    <!-- South Lane: Player Formation (Bulwark lead 518,372 + Striker trail 460,372) -->
+    <g transform="translate(518,372)">
+      <circle cx="0" cy="0" r="15.2" fill="none" stroke="#22d3ee" stroke-width="1.8" />
+      <polygon points="12,0 6,10.4 -6,10.4 -12,0 -6,-10.4 6,-10.4" fill="#fb923c" stroke="#fed7aa" stroke-width="2" />
+      <rect x="-12" y="-21" width="24" height="3.5" fill="#090e1a" />
+      <rect x="-12" y="-21" width="22" height="3.5" fill="#38bdf8" />
+    </g>
+    <g transform="translate(460,372)">
+      <circle cx="0" cy="0" r="12.7" fill="none" stroke="#22d3ee" stroke-width="1.7" />
+      <polygon points="10.5,0 -5.5,9 -5.5,-9" fill="#38bdf8" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#090e1a" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#38bdf8" />
+    </g>
+    <!-- South Lane: Enemy Striker approaching (718,398) -->
+    <g transform="translate(718,398)">
+      <circle cx="0" cy="0" r="12.7" fill="none" stroke="#fb7185" stroke-width="1.7" />
+      <polygon points="-10.5,0 5.5,9 5.5,-9" fill="#38bdf8" stroke="#090e1a" stroke-width="1.6" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#090e1a" />
+      <rect x="-10" y="-18" width="20" height="3.5" fill="#fb7185" />
+    </g>
+
+    <!-- CORES (Player Left Cyan, Opponent Right Coral) -->
+    <!-- Player Core (52, 230) -->
+    <g transform="translate(52,230)">
+      <polygon points="34,14 14,34 -14,34 -34,14 -34,-14 -14,-34 14,-34 34,-14" fill="none" stroke="#22d3ee" stroke-opacity="0.35" stroke-width="2" />
+      <polygon points="26,11 11,26 -11,26 -26,11 -26,-11 -11,-26 11,-26 26,-11" fill="#0f172a" stroke="#22d3ee" stroke-width="3" />
+      <polygon points="19,8 8,19 -8,19 -19,8 -19,-8 -8,-19 8,-19 19,-8" fill="#22d3ee" fill-opacity="0.65" />
+      <text x="0" y="1" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle" dominant-baseline="central">20</text>
+    </g>
+
+    <!-- Opponent Core (1072, 230) -->
+    <g transform="translate(1072,230)">
+      <polygon points="26,11 11,26 -11,26 -26,11 -26,-11 -11,-26 11,-26 26,-11" fill="#0f172a" stroke="#fb7185" stroke-width="3" />
+      <polygon points="16,7 7,16 -7,16 -16,7 -16,-7 -7,-16 7,-16 16,-7" fill="#fb7185" fill-opacity="0.62" />
+      <text x="0" y="1" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="800" fill="#ffffff" text-anchor="middle" dominant-baseline="central">16</text>
+    </g>
+
+    <!-- HUD Chip Top-Left (Matches actual energy-chip UI) -->
+    <g transform="translate(14,12)">
+      <rect x="0" y="0" width="114" height="30" rx="9" fill="#0f172a" fill-opacity="0.92" stroke="#facc15" stroke-opacity="0.5" stroke-width="1.4" />
+      <text x="16" y="16" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="800" fill="#fde047" dominant-baseline="central">148</text>
+      <text x="58" y="16" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="700" fill="#94a3b8" dominant-baseline="central">+9.2/s</text>
+    </g>
+
+    <!-- Clean Minimal Callout Badges on Battlefield -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11" font-weight="700" dominant-baseline="central">
+      <!-- Midline Clash Callout -->
+      <rect x="502" y="114" width="120" height="22" rx="11" fill="#0f172a" fill-opacity="0.92" stroke="#fde047" stroke-opacity="0.65" stroke-width="1.2" />
+      <text x="562" y="125" fill="#fde047" text-anchor="middle">RPS CLASH · 1.55×</text>
+
+      <!-- EMP Callout -->
+      <rect x="650" y="250" width="118" height="22" rx="11" fill="#0f172a" fill-opacity="0.92" stroke="#e879f9" stroke-opacity="0.65" stroke-width="1.2" />
+      <text x="709" y="261" fill="#f0abfc" text-anchor="middle">BREAKER EMP</text>
+
+      <!-- Dual-Lane Fallback Pad Callout -->
+      <rect x="14" y="314" width="136" height="22" rx="11" fill="#0f172a" fill-opacity="0.92" stroke="#facc15" stroke-opacity="0.6" stroke-width="1.2" />
+      <text x="82" y="325" fill="#fef08a" text-anchor="middle">2-LANE FALLBACK PAD</text>
+    </g>
+  </g>
+
+  <!-- Bottom Legend Strip -->
+  <line x1="0" y1="460" x2="1124" y2="460" stroke="#1e293b" stroke-width="1.5" />
+  <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="700" dominant-baseline="central">
+    <circle cx="28" cy="485" r="5" fill="#22d3ee" />
+    <text x="41" y="485" fill="#e2e8f0">YOUR CORE &amp; TERRITORY (LEFT)</text>
+
+    <line x1="278" y1="485" x2="300" y2="485" stroke="#38bdf8" stroke-width="3" stroke-dasharray="5 3" />
+    <text x="308" y="485" fill="#7dd3fc">NORTH</text>
+
+    <line x1="376" y1="485" x2="398" y2="485" stroke="#a78bfa" stroke-width="3" stroke-dasharray="5 3" />
+    <text x="406" y="485" fill="#c4b5fd">CENTER</text>
+
+    <line x1="480" y1="485" x2="502" y2="485" stroke="#34d399" stroke-width="3" stroke-dasharray="5 3" />
+    <text x="510" y="485" fill="#6ee7b7">SOUTH</text>
+
+    <circle cx="604" cy="485" r="5" fill="#facc15" />
+    <text x="617" y="485" fill="#fde047">UNIFIED GOLD ECONOMY</text>
+
+    <circle cx="826" cy="485" r="5" fill="#fb7185" />
+    <text x="839" y="485" fill="#fda4af">OPPONENT CORE &amp; WAVES (RIGHT)</text>
+  </g>
+</svg>

@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 350" width="1000" height="350">
+  <!-- Outer Card -->
+  <rect x="0" y="0" width="1000" height="350" rx="16" fill="#070b14" stroke="#1e293b" stroke-width="2" />
+
+  <!-- Header -->
+  <text x="32" y="38" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="14" font-weight="800" fill="#94a3b8" letter-spacing="1.2">OFFENSE ROSTER · ROCK-PAPER-SCISSORS CLASHES</text>
+  <rect x="756" y="18" width="212" height="28" rx="14" fill="#0f172a" stroke="#fde047" stroke-opacity="0.5" stroke-width="1.3" />
+  <text x="862" y="32" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="800" fill="#fde047" text-anchor="middle" dominant-baseline="central">1.55× COUNTER  ·  0.70× RESIST</text>
+
+  <!-- CARD 1: STRIKER -->
+  <g transform="translate(28,62)">
+    <rect x="0" y="0" width="286" height="222" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.6" />
+    <!-- Cost Badge -->
+    <rect x="218" y="14" width="54" height="24" rx="12" fill="#1e293b" stroke="#facc15" stroke-opacity="0.6" stroke-width="1.2" />
+    <text x="245" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="800" fill="#fde047" text-anchor="middle" dominant-baseline="central">22</text>
+    <!-- Key Badge -->
+    <rect x="14" y="14" width="26" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+    <text x="27" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="800" fill="#94a3b8" text-anchor="middle" dominant-baseline="central">Q</text>
+
+    <!-- In-Game Striker Graphic -->
+    <g transform="translate(143,66)">
+      <circle cx="0" cy="0" r="28" fill="#090e1a" stroke="#22d3ee" stroke-width="2.6" />
+      <polygon points="20,0 -11,17 -11,-17" fill="#38bdf8" stroke="#090e1a" stroke-width="2.2" />
+      <!-- Mini HP Bar -->
+      <rect x="-22" y="-38" width="44" height="5" rx="2" fill="#090e1a" />
+      <rect x="-22" y="-38" width="44" height="5" rx="2" fill="#38bdf8" />
+      <!-- Tier Pips -->
+      <circle cx="-6" cy="36" r="2.6" fill="#fde047" />
+      <circle cx="0" cy="36" r="2.6" fill="#fde047" />
+      <circle cx="6" cy="36" r="2.6" fill="#fde047" />
+    </g>
+
+    <text x="143" y="124" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="800" fill="#f8fafc" text-anchor="middle">STRIKER</text>
+    <text x="143" y="143" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#38bdf8" text-anchor="middle">Fast Raider · Beats Breaker</text>
+
+    <!-- Stat Row -->
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
+      <rect x="14" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="44" y="175" font-size="10" font-weight="700" fill="#64748b">HP</text>
+      <text x="44" y="195" font-size="14" font-weight="800" fill="#f8fafc">122</text>
+
+      <rect x="80" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="110" y="175" font-size="10" font-weight="700" fill="#64748b">SPEED</text>
+      <text x="110" y="195" font-size="14" font-weight="800" fill="#38bdf8">98</text>
+
+      <rect x="146" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="176" y="175" font-size="10" font-weight="700" fill="#64748b">CLASH</text>
+      <text x="176" y="195" font-size="14" font-weight="800" fill="#f8fafc">26</text>
+
+      <rect x="212" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="242" y="175" font-size="10" font-weight="700" fill="#64748b">CORE</text>
+      <text x="242" y="195" font-size="14" font-weight="800" fill="#fb7185">2 HP</text>
+    </g>
+  </g>
+
+  <!-- Arrow: Striker -> Breaker -->
+  <g transform="translate(320,164)">
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#38bdf8" stroke-width="3" stroke-linecap="round" />
+    <polygon points="32,0 22,-6 22,6" fill="#38bdf8" />
+    <text x="16" y="-14" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="800" fill="#7dd3fc" text-anchor="middle">BEATS</text>
+  </g>
+
+  <!-- CARD 2: BREAKER -->
+  <g transform="translate(357,62)">
+    <rect x="0" y="0" width="286" height="222" rx="14" fill="#0f172a" stroke="#e879f9" stroke-opacity="0.55" stroke-width="1.6" />
+    <rect x="218" y="14" width="54" height="24" rx="12" fill="#1e293b" stroke="#facc15" stroke-opacity="0.6" stroke-width="1.2" />
+    <text x="245" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="800" fill="#fde047" text-anchor="middle" dominant-baseline="central">28</text>
+    <rect x="14" y="14" width="26" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+    <text x="27" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="800" fill="#94a3b8" text-anchor="middle" dominant-baseline="central">W</text>
+
+    <!-- In-Game Breaker Graphic + EMP Pulse Ring -->
+    <g transform="translate(143,66)">
+      <circle cx="0" cy="0" r="35" fill="none" stroke="#e879f9" stroke-opacity="0.45" stroke-width="1.6" stroke-dasharray="4 4" />
+      <circle cx="0" cy="0" r="28" fill="#090e1a" stroke="#22d3ee" stroke-width="2.6" />
+      <polygon points="21,0 0,21 -21,0 0,-21" fill="#e879f9" stroke="#090e1a" stroke-width="2.2" />
+      <rect x="-22" y="-38" width="44" height="5" rx="2" fill="#090e1a" />
+      <rect x="-22" y="-38" width="44" height="5" rx="2" fill="#38bdf8" />
+    </g>
+
+    <text x="143" y="124" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="800" fill="#f8fafc" text-anchor="middle">BREAKER</text>
+    <text x="143" y="143" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#e879f9" text-anchor="middle">EMP Disruptor · Beats Bulwark</text>
+
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
+      <rect x="14" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="44" y="175" font-size="10" font-weight="700" fill="#64748b">HP</text>
+      <text x="44" y="195" font-size="14" font-weight="800" fill="#f8fafc">108</text>
+
+      <rect x="80" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="110" y="175" font-size="10" font-weight="700" fill="#64748b">SPEED</text>
+      <text x="110" y="195" font-size="14" font-weight="800" fill="#f8fafc">68</text>
+
+      <rect x="146" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="176" y="175" font-size="10" font-weight="700" fill="#64748b">EMP</text>
+      <text x="176" y="195" font-size="13.5" font-weight="800" fill="#e879f9">1.35s</text>
+
+      <rect x="212" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="242" y="175" font-size="10" font-weight="700" fill="#64748b">CORE</text>
+      <text x="242" y="195" font-size="14" font-weight="800" fill="#fb7185">2 HP</text>
+    </g>
+  </g>
+
+  <!-- Arrow: Breaker -> Bulwark -->
+  <g transform="translate(649,164)">
+    <line x1="0" y1="0" x2="26" y2="0" stroke="#e879f9" stroke-width="3" stroke-linecap="round" />
+    <polygon points="32,0 22,-6 22,6" fill="#e879f9" />
+    <text x="16" y="-14" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="800" fill="#f0abfc" text-anchor="middle">BEATS</text>
+  </g>
+
+  <!-- CARD 3: BULWARK -->
+  <g transform="translate(686,62)">
+    <rect x="0" y="0" width="286" height="222" rx="14" fill="#0f172a" stroke="#fb923c" stroke-opacity="0.55" stroke-width="1.6" />
+    <rect x="218" y="14" width="54" height="24" rx="12" fill="#1e293b" stroke="#facc15" stroke-opacity="0.6" stroke-width="1.2" />
+    <text x="245" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12.5" font-weight="800" fill="#fde047" text-anchor="middle" dominant-baseline="central">34</text>
+    <rect x="14" y="14" width="26" height="24" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1.2" />
+    <text x="27" y="26" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="800" fill="#94a3b8" text-anchor="middle" dominant-baseline="central">E</text>
+
+    <!-- In-Game Bulwark Graphic -->
+    <g transform="translate(143,66)">
+      <circle cx="0" cy="0" r="29" fill="#090e1a" stroke="#22d3ee" stroke-width="2.6" />
+      <polygon points="21,0 10.5,18.2 -10.5,18.2 -21,0 -10.5,-18.2 10.5,-18.2" fill="#fb923c" stroke="#fed7aa" stroke-width="2.6" />
+      <rect x="-24" y="-39" width="48" height="5" rx="2" fill="#090e1a" />
+      <rect x="-24" y="-39" width="48" height="5" rx="2" fill="#38bdf8" />
+    </g>
+
+    <text x="143" y="124" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="18" font-weight="800" fill="#f8fafc" text-anchor="middle">BULWARK</text>
+    <text x="143" y="143" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="700" fill="#fb923c" text-anchor="middle">Armored Tank · Beats Striker</text>
+
+    <g font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" text-anchor="middle">
+      <rect x="14" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="44" y="175" font-size="10" font-weight="700" fill="#64748b">HP</text>
+      <text x="44" y="195" font-size="14" font-weight="800" fill="#fb923c">144</text>
+
+      <rect x="80" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="110" y="175" font-size="10" font-weight="700" fill="#64748b">ARMOR</text>
+      <text x="110" y="195" font-size="14" font-weight="800" fill="#fed7aa">26%</text>
+
+      <rect x="146" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="176" y="175" font-size="10" font-weight="700" fill="#64748b">SPEED</text>
+      <text x="176" y="195" font-size="14" font-weight="800" fill="#f8fafc">55</text>
+
+      <rect x="212" y="158" width="60" height="48" rx="8" fill="#090e1a" stroke="#1e293b" />
+      <text x="242" y="175" font-size="10" font-weight="700" fill="#64748b">CORE</text>
+      <text x="242" y="195" font-size="14" font-weight="800" fill="#fb7185">3 HP</text>
+    </g>
+  </g>
+
+  <!-- Return Cycle Arrow: Bulwark -> Striker along bottom -->
+  <path d="M 829 286 L 829 316 Q 829 324 821 324 L 179 324 Q 171 324 171 316 L 171 294" fill="none" stroke="#fb923c" stroke-width="2.6" stroke-linecap="round" />
+  <polygon points="171,286 165,297 177,297" fill="#fb923c" />
+  <rect x="378" y="311" width="244" height="24" rx="12" fill="#090e1a" stroke="#fb923c" stroke-opacity="0.6" stroke-width="1.3" />
+  <text x="500" y="323" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="800" fill="#fdba74" text-anchor="middle" dominant-baseline="central">BULWARK BEATS STRIKER · FULL RPS CYCLE</text>
+</svg>
