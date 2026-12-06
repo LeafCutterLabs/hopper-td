@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=23';
-import { GameEngine } from './game.js?v=23';
-import { GameRenderer } from './renderer.js?v=23';
-import { sfx } from './audio.js?v=23';
+} from './config.js?v=24';
+import { GameEngine } from './game.js?v=24';
+import { GameRenderer } from './renderer.js?v=24';
+import { sfx } from './audio.js?v=24';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=23';
+} from './net.js?v=24';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');

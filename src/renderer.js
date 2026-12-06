@@ -8,7 +8,7 @@ import {
   TOWERS,
   UNITS,
   hexToWorld,
-} from './config.js?v=23';
+} from './config.js?v=24';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -366,43 +366,62 @@ export class GameRenderer {
   }
 
   drawConnectedPaths(ctx, engine) {
-    const tileR = HEX_GRID.radius - 2.2;
+    const outerR = HEX_GRID.radius; // 26px — fills the entire hex cell edge-to-edge
+    const innerR = HEX_GRID.radius - 1.8; // 24.2px — flat edge length = 24.2px, exact match to connector width!
+    const rimColors = ['#296082', '#4c4680', '#24645c']; // solid lane-tinted outer rims (zero alpha-stacking seams)
 
-    // 1. Recessed hex path tiles (unmistakably hexagonal route!)
+    // 1. Outer lane-tinted hex corridor rim (fills every hex & full-width connector to exact hex edges)
     for (const path of engine.paths) {
+      const pts = path.points;
+      const rimColor = rimColors[path.id] || '#334155';
       ctx.save();
-      ctx.fillStyle = 'rgba(30, 41, 59, 0.86)';
-      ctx.strokeStyle = path.color;
-      ctx.lineWidth = 1;
-      for (const p of path.points) {
-        drawPolygon(ctx, p.x, p.y, tileR, 6, Math.PI / 6);
-        ctx.globalAlpha = 1;
+      ctx.fillStyle = rimColor;
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = outerR;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.stroke();
+      for (const p of pts) {
+        drawPolygon(ctx, p.x, p.y, outerR, 6, Math.PI / 6);
         ctx.fill();
-        ctx.globalAlpha = 0.2;
-        ctx.stroke();
       }
       ctx.restore();
     }
 
-    // 2. Smooth 60° road connector + animated marching-ants lane rail
+    // 2. Seamless merged interior road fill (full flat-edge width = innerR, erases all internal seams!)
+    ctx.save();
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = innerR;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     for (const path of engine.paths) {
       const pts = path.points;
-
-      ctx.save();
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.62)';
-      ctx.lineWidth = 16;
       ctx.beginPath();
       pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
+      for (const p of pts) {
+        drawPolygon(ctx, p.x, p.y, innerR, 6, Math.PI / 6);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
 
+    // 3. Animated marching-ants colored lane centerline
+    for (const path of engine.paths) {
+      const pts = path.points;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.strokeStyle = path.color;
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.56;
       ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 10]);
       ctx.lineDashOffset = -engine.time * 24;
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
       ctx.restore();
     }
