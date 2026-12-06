@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=20';
-import { GameEngine } from './game.js?v=20';
-import { GameRenderer } from './renderer.js?v=20';
-import { sfx } from './audio.js?v=20';
+} from './config.js?v=21';
+import { GameEngine } from './game.js?v=21';
+import { GameRenderer } from './renderer.js?v=21';
+import { sfx } from './audio.js?v=21';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=20';
+} from './net.js?v=21';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -731,12 +731,9 @@ function handleBoardTap(clientX, clientY, isTouch) {
   if (closestPad) {
     if (closestPad.towerId !== null) {
       engine.selectedPadId = null;
-      if (engine.selectedTowerId === closestPad.towerId) {
-        dispatchLocalAction({ kind: 'upgradeTower', towerId: closestPad.towerId });
-      } else {
-        engine.selectedTowerId = closestPad.towerId;
-        syncUI();
-      }
+      engine.selectedTowerId =
+        engine.selectedTowerId === closestPad.towerId ? null : closestPad.towerId;
+      syncUI();
     } else {
       engine.selectedTowerId = null;
       const useOnMapPicker = isTouch || isMobileViewport() || !engine.selectedBuildTower;
@@ -756,15 +753,10 @@ function handleBoardTap(clientX, clientY, isTouch) {
   syncUI();
 }
 
+// Unified single pointerdown handler (prevents iOS Safari pointerdown + synthetic click double-fire!)
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'touch') {
-    handleBoardTap(e.clientX, e.clientY, true);
-  }
-});
-
-canvas.addEventListener('click', (e) => {
-  if (e.pointerType === 'touch') return;
-  handleBoardTap(e.clientX, e.clientY, false);
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  handleBoardTap(e.clientX, e.clientY, e.pointerType === 'touch');
 });
 
 canvas.addEventListener('mousemove', (e) => {

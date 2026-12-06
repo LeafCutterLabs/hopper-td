@@ -6,7 +6,7 @@ import {
   TOWER_LIST,
   TOWERS,
   UNITS,
-} from './config.js?v=20';
+} from './config.js?v=21';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
