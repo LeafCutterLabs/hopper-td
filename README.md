@@ -21,7 +21,7 @@ Both sides defend a **20 HP Core** at opposite ends of 3 connected lanes (**Nort
 
 | 1. Prep & Program | 2. Clash & React | 3. Upgrade & Scale |
 |---|---|---|
-| Build towers on your 14 hex pads (**instant** during Prep) and secretly program your **3×8 Step-Sequencer** wave. | Press **`▶`** (or `Space`) to launch both armies at once. Units duel head-on with **RPS multipliers** while you build or upgrade towers live (`2.0s` mid-round boot-up). | Collect kill bounties and between-round generator payouts (`+26` + `4×` tower income). Invest in **Lv 2–3 towers**, **Unit Tiers I–IV**, or **+2 Hopper slots**. |
+| Build towers on **any open hex tile** on your half (**instant** during Prep) and secretly program your **3×8 Step-Sequencer** wave. | Press **`▶`** (or `Space`) to launch both armies at once. Units duel head-on with **RPS multipliers** while you build or upgrade towers live (`2.0s` mid-round boot-up). | Collect kill bounties and between-round generator payouts (`+26` + `4×` tower income). Invest in **Lv 2–3 towers**, **Unit Tiers I–IV**, or **+2 Hopper slots**. |
 
 ---
 
@@ -41,7 +41,7 @@ When opposing units meet on the same lane, they clash using a clean **1.55× cou
 
 ## Tower Arsenal & On-Map Controls
 
-Defend your left half across **14 tactical hex pads**—12 lane-dedicated midfield pads plus **2 gold-rimmed fallback pads** near your Core that cover two lanes at once. Upgraded towers (**Lv 2–3**) also act as your economic engine, generating passive gold and `+40%` to `+90%` kill salvage.
+Defend your left half across a full **hexagonal tile board**—build on **any non-path hex** on your side for maximum layout variation, including cross-lane pockets between paths. Upgraded towers (**Lv 2–3**) also act as your economic engine, generating passive gold and `+40%` to `+90%` kill salvage.
 
 <p align="center">
   <img src="docs/assets/towers-arsenal.svg" alt="Hopper TD Tower Arsenal and On-Map Controls" width="100%" />

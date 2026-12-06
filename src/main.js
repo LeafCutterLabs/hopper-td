@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=22';
-import { GameEngine } from './game.js?v=22';
-import { GameRenderer } from './renderer.js?v=22';
-import { sfx } from './audio.js?v=22';
+} from './config.js?v=23';
+import { GameEngine } from './game.js?v=23';
+import { GameRenderer } from './renderer.js?v=23';
+import { sfx } from './audio.js?v=23';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=22';
+} from './net.js?v=23';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -709,8 +709,8 @@ function handleBoardTap(clientX, clientY, isTouch) {
     }
   }
 
-  // 3. Check local player's own pads (works for both Left Host pads & Right Guest pads automatically!)
-  const hitRadius = isTouch ? 32 : 22;
+  // 3. Check local player's own hex tiles (closest hex center within circumradius)
+  const hitRadius = isTouch ? 27 : 24;
   let closestPad = null;
   let closestDist = hitRadius;
   for (const pad of myState.pads) {
@@ -755,10 +755,12 @@ canvas.addEventListener('mousemove', (e) => {
   const pos = renderer.clientToWorld(e.clientX, e.clientY);
   const myPads = engine.sides[engine.localSide].pads;
   let foundPad = null;
+  let bestDist = 24;
   for (const pad of myPads) {
-    if (Math.hypot(pos.x - pad.wx, pos.y - pad.wy) <= 20) {
+    const d = Math.hypot(pos.x - pad.wx, pos.y - pad.wy);
+    if (d <= bestDist) {
+      bestDist = d;
       foundPad = pad.id;
-      break;
     }
   }
   engine.hoverPadId = foundPad;

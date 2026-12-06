@@ -41,12 +41,59 @@ export const CANVAS_W = 1124;
 export const CANVAS_H = 460;
 export const MID_X = CANVAS_W / 2; // 562 — midline frontier
 
-export const CORES = {
-  player: { x: 52, y: 230, radius: 28 },
-  ai: { x: CANVAS_W - 52, y: 230, radius: 28 },
+// Pointy-top Hexagonal Grid (doubled coordinates: (dc + r) % 2 === 0)
+// Mirroring across MID_X is exact on every row: (dc, r) <-> (-dc, r)
+export const HEX_GRID = {
+  radius: 26,
+  dx: 26 * Math.sqrt(3), // horizontal center-to-center spacing (~45.033px)
+  dy: 39, // vertical row spacing (1.5 * radius)
+  originX: MID_X,
+  originY: CANVAS_H / 2,
+  minRow: -5,
+  maxRow: 5,
 };
 
-// 3 Continuous Symmetric Paths from Player Core (Left) -> AI Core (Right).
+export function hexToWorld(dc, r) {
+  return {
+    x: HEX_GRID.originX + dc * (HEX_GRID.dx / 2),
+    y: HEX_GRID.originY + r * HEX_GRID.dy,
+  };
+}
+
+function buildMirroredHexPath(leftHalfHexes) {
+  const rightHalf = leftHalfHexes
+    .slice(0, leftHalfHexes[leftHalfHexes.length - 1][0] === 0 ? -1 : undefined)
+    .reverse()
+    .map(([dc, r]) => [-dc, r]);
+  const hexes = [...leftHalfHexes, ...rightHalf];
+  const points = hexes.map(([dc, r]) => hexToWorld(dc, r));
+  return { hexes, points };
+}
+
+export const CORES = {
+  player: { ...hexToWorld(-22, 0), dc: -22, r: 0, radius: 30 },
+  ai: { ...hexToWorld(22, 0), dc: 22, r: 0, radius: 30 },
+};
+
+// 3 Continuous Symmetric Hex Paths from Player Core (-22,0) -> Enemy Core (+22,0).
+// Every step moves to an exact adjacent hex center (60°/120° turns, mirrored across MID_X).
+const NORTH_PATH = buildMirroredHexPath([
+  [-22, 0], [-21, -1], [-22, -2], [-21, -3], [-19, -3], [-17, -3],
+  [-16, -4], [-15, -5], [-13, -5], [-11, -5], [-9, -5], [-8, -4],
+  [-6, -4], [-4, -4], [-2, -4], [0, -4],
+]);
+
+const CENTER_PATH = buildMirroredHexPath([
+  [-22, 0], [-20, 0], [-18, 0], [-16, 0], [-15, -1], [-13, -1],
+  [-12, 0], [-11, 1], [-9, 1], [-8, 0], [-6, 0], [-4, 0], [-2, 0], [0, 0],
+]);
+
+const SOUTH_PATH = buildMirroredHexPath([
+  [-22, 0], [-21, 1], [-22, 2], [-21, 3], [-20, 4], [-19, 5],
+  [-17, 5], [-16, 4], [-15, 3], [-13, 3], [-11, 3], [-10, 4],
+  [-9, 5], [-7, 5], [-5, 5], [-4, 4], [-2, 4], [0, 4],
+]);
+
 export const CONNECTED_PATHS = [
   {
     id: 0,
@@ -54,21 +101,7 @@ export const CONNECTED_PATHS = [
     shortName: 'N · P1',
     tag: 'Balanced',
     color: '#38bdf8',
-    points: [
-      { x: 52, y: 230 },
-      { x: 52, y: 108 },
-      { x: 150, y: 108 },
-      { x: 196, y: 48 },
-      { x: 356, y: 48 },
-      { x: 406, y: 90 },
-      { x: 562, y: 90 },
-      { x: 718, y: 90 },
-      { x: 768, y: 48 },
-      { x: 928, y: 48 },
-      { x: 974, y: 108 },
-      { x: 1072, y: 108 },
-      { x: 1072, y: 230 },
-    ],
+    ...NORTH_PATH,
   },
   {
     id: 1,
@@ -76,19 +109,7 @@ export const CONNECTED_PATHS = [
     shortName: 'C · P2',
     tag: 'Fastest',
     color: '#a78bfa',
-    points: [
-      { x: 52, y: 230 },
-      { x: 170, y: 230 },
-      { x: 235, y: 192 },
-      { x: 345, y: 266 },
-      { x: 425, y: 230 },
-      { x: 562, y: 230 },
-      { x: 699, y: 230 },
-      { x: 779, y: 266 },
-      { x: 889, y: 192 },
-      { x: 954, y: 230 },
-      { x: 1072, y: 230 },
-    ],
+    ...CENTER_PATH,
   },
   {
     id: 2,
@@ -96,55 +117,48 @@ export const CONNECTED_PATHS = [
     shortName: 'S · P3',
     tag: 'Longest',
     color: '#34d399',
-    points: [
-      { x: 52, y: 230 },
-      { x: 52, y: 398 },
-      { x: 118, y: 398 },
-      { x: 152, y: 342 },
-      { x: 242, y: 342 },
-      { x: 274, y: 416 },
-      { x: 386, y: 416 },
-      { x: 432, y: 372 },
-      { x: 562, y: 372 },
-      { x: 692, y: 372 },
-      { x: 738, y: 416 },
-      { x: 850, y: 416 },
-      { x: 882, y: 342 },
-      { x: 972, y: 342 },
-      { x: 1006, y: 398 },
-      { x: 1072, y: 398 },
-      { x: 1072, y: 230 },
-    ],
+    ...SOUTH_PATH,
   },
 ];
 
-// 14 tactical build pads on Player's Left Half (only 2 deep fallback pads cover 2 lanes;
-// forward/midfield pads are lane-dedicated so 3-Path Split and Lane Rushes truly stretch defenses!)
-export const PLAYER_PADS = [
-  // North lane pads
-  { id: 'n1', x: 112, y: 68, lanes: [0] },
-  { id: 'n2', x: 276, y: 88, lanes: [0] },
-  { id: 'n3', x: 468, y: 52, lanes: [0] },
-  { id: 'n4', x: 386, y: 128, lanes: [0] },
+// Every non-path, non-Core hex on Player's Left Half is buildable!
+// Pre-sorted by multi-lane & path coverage so AI naturally prefers high-value tactical hexes.
+function buildAllPlayableLeftHexes() {
+  const blocked = new Set([`${CORES.player.dc},${CORES.player.r}`, `${CORES.ai.dc},${CORES.ai.r}`]);
+  for (const path of CONNECTED_PATHS) {
+    for (const [dc, r] of path.hexes) blocked.add(`${dc},${r}`);
+  }
 
-  // Deep fallback cross-lane pad (North + Center)
-  { id: 'nc1', x: 126, y: 170, lanes: [0, 1] },
+  const pads = [];
+  for (let r = HEX_GRID.minRow; r <= HEX_GRID.maxRow; r++) {
+    const parity = Math.abs(r) % 2;
+    for (let dc = -24 + parity; dc < 0; dc += 2) {
+      if (blocked.has(`${dc},${r}`)) continue;
+      const { x, y } = hexToWorld(dc, r);
+      if (x < 24 || x > MID_X - 12 || y < 24 || y > CANVAS_H - 24) continue;
 
-  // Center lane pads
-  { id: 'c1', x: 248, y: 158, lanes: [1] },
-  { id: 'c2', x: 294, y: 282, lanes: [1] },
-  { id: 'c3', x: 472, y: 186, lanes: [1] },
-  { id: 'c4', x: 476, y: 274, lanes: [1] },
+      const lanes = [];
+      let coverage = 0;
+      for (const path of CONNECTED_PATHS) {
+        let hits = 0;
+        for (const pt of path.points) {
+          if (Math.hypot(pt.x - x, pt.y - y) <= 108) hits++;
+        }
+        if (hits > 0) {
+          lanes.push(path.id);
+          coverage += hits;
+        }
+      }
+      pads.push({ id: `h_${dc}_${r}`, dc, r, x, y, lanes, coverage });
+    }
+  }
 
-  // Deep fallback cross-lane pad (Center + South)
-  { id: 'cs1', x: 118, y: 294, lanes: [1, 2] },
+  // Sort highest tactical coverage first (still deterministic for host/guest sync)
+  pads.sort((a, b) => b.lanes.length - a.lanes.length || b.coverage - a.coverage || a.id.localeCompare(b.id));
+  return pads;
+}
 
-  // South lane pads
-  { id: 's1', x: 196, y: 398, lanes: [2] },
-  { id: 's2', x: 334, y: 374, lanes: [2] },
-  { id: 's3', x: 482, y: 416, lanes: [2] },
-  { id: 's4', x: 392, y: 332, lanes: [2] },
-];
+export const PLAYER_PADS = buildAllPlayableLeftHexes();
 
 // 3 Tower Types — balanced combat scaling + strong Energy generator / salvage upgrades
 export const TOWERS = {

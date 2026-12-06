@@ -2,11 +2,13 @@ import {
   CANVAS_H,
   CANVAS_W,
   GAME_CONFIG,
+  HEX_GRID,
   MID_X,
   TOWER_LIST,
   TOWERS,
   UNITS,
-} from './config.js?v=22';
+  hexToWorld,
+} from './config.js?v=23';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -176,20 +178,8 @@ export class GameRenderer {
     ctx.fillStyle = this.mirrorX ? 'rgba(56, 189, 248, 0.045)' : 'rgba(251, 113, 133, 0.045)';
     ctx.fillRect(MID_X, 0, MID_X, CANVAS_H);
 
-    // Tactical grid
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
-    ctx.lineWidth = 1;
-    const step = 32;
-    ctx.beginPath();
-    for (let x = step; x < CANVAS_W; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, CANVAS_H);
-    }
-    for (let y = step; y < CANVAS_H; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(CANVAS_W, y);
-    }
-    ctx.stroke();
+    // Hexagonal tactical grid across the entire battlefield
+    this.drawHexBackgroundGrid(ctx);
 
     // Clean visual-only battlefield (no corner text labels cluttering the playfield)
 
@@ -345,6 +335,24 @@ export class GameRenderer {
     ctx.restore(); // end dpr scale
   }
 
+  drawHexBackgroundGrid(ctx) {
+    const rHex = HEX_GRID.radius;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.095)';
+    ctx.lineWidth = 1;
+
+    for (let r = HEX_GRID.minRow - 1; r <= HEX_GRID.maxRow + 1; r++) {
+      const parity = Math.abs(r) % 2;
+      for (let dc = -26 + parity; dc <= 26; dc += 2) {
+        const { x, y } = hexToWorld(dc, r);
+        if (x < -rHex || x > CANVAS_W + rHex || y < -rHex || y > CANVAS_H + rHex) continue;
+        drawPolygon(ctx, x, y, rHex, 6, Math.PI / 6);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   drawMidlineFrontier(ctx) {
     ctx.save();
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
@@ -358,6 +366,25 @@ export class GameRenderer {
   }
 
   drawConnectedPaths(ctx, engine) {
+    const tileR = HEX_GRID.radius - 2.2;
+
+    // 1. Recessed hex path tiles (unmistakably hexagonal route!)
+    for (const path of engine.paths) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.86)';
+      ctx.strokeStyle = path.color;
+      ctx.lineWidth = 1;
+      for (const p of path.points) {
+        drawPolygon(ctx, p.x, p.y, tileR, 6, Math.PI / 6);
+        ctx.globalAlpha = 1;
+        ctx.fill();
+        ctx.globalAlpha = 0.2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. Smooth 60° road connector + animated marching-ants lane rail
     for (const path of engine.paths) {
       const pts = path.points;
 
@@ -365,16 +392,14 @@ export class GameRenderer {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      // Wide road bed
-      ctx.strokeStyle = 'rgba(30, 41, 59, 0.92)';
-      ctx.lineWidth = 24;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.62)';
+      ctx.lineWidth = 16;
       ctx.beginPath();
       pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
       ctx.stroke();
 
-      // Animated "marching ants" colored lane rail (no NORTH/CENTER/SOUTH labels!)
       ctx.strokeStyle = path.color;
-      ctx.globalAlpha = 0.45;
+      ctx.globalAlpha = 0.52;
       ctx.lineWidth = 2.4;
       ctx.setLineDash([8, 10]);
       ctx.lineDashOffset = -engine.time * 24;
@@ -384,10 +409,15 @@ export class GameRenderer {
   }
 
   drawPads(ctx, engine, sideState, interactive) {
+    const padR = HEX_GRID.radius - 2.2;
     for (const pad of sideState.pads) {
       const occupied = pad.towerId !== null;
       const isSelected = interactive && !occupied && engine.selectedPadId === pad.id;
       const isHovered = interactive && (engine.hoverPadId === pad.id || isSelected);
+
+      // Keep opponent's empty hexes ultra-clean (they already appear in the background hex lattice)
+      if (!interactive && !occupied) continue;
+
       const canAfford =
         isSelected ||
         (interactive &&
@@ -402,34 +432,32 @@ export class GameRenderer {
           ? 'rgba(34, 211, 238, 0.3)'
           : isHovered
             ? canAfford
-              ? 'rgba(34, 211, 238, 0.25)'
+              ? 'rgba(34, 211, 238, 0.24)'
               : 'rgba(244, 63, 94, 0.22)'
-            : 'rgba(30, 41, 59, 0.7)';
+            : 'rgba(15, 23, 42, 0.36)';
       ctx.strokeStyle = occupied
-        ? 'rgba(148, 163, 184, 0.28)'
+        ? 'rgba(148, 163, 184, 0.3)'
         : isSelected
           ? '#22d3ee'
           : isHovered
             ? canAfford
               ? '#22d3ee'
               : '#f43f5e'
-            : pad.lanes.length > 1
-              ? 'rgba(250, 204, 21, 0.45)'
-              : 'rgba(148, 163, 184, 0.34)';
-      ctx.lineWidth = isSelected ? 2.4 : isHovered ? 2 : 1.3;
+            : 'rgba(56, 189, 248, 0.14)';
+      ctx.lineWidth = isSelected ? 2.4 : isHovered ? 2 : 1;
 
-      drawPolygon(ctx, pad.wx, pad.wy, 16, 6, Math.PI / 6);
+      drawPolygon(ctx, pad.wx, pad.wy, padR, 6, Math.PI / 6);
       ctx.fill();
       ctx.stroke();
 
-      if (!occupied && interactive) {
-        ctx.strokeStyle = isHovered ? '#ffffff' : 'rgba(148, 163, 184, 0.45)';
-        ctx.lineWidth = 1.5;
+      if (!occupied && isHovered) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(pad.wx - 4, pad.wy);
-        ctx.lineTo(pad.wx + 4, pad.wy);
-        ctx.moveTo(pad.wx, pad.wy - 4);
-        ctx.lineTo(pad.wx, pad.wy + 4);
+        ctx.moveTo(pad.wx - 5, pad.wy);
+        ctx.lineTo(pad.wx + 5, pad.wy);
+        ctx.moveTo(pad.wx, pad.wy - 5);
+        ctx.lineTo(pad.wx, pad.wy + 5);
         ctx.stroke();
       }
       ctx.restore();
@@ -442,26 +470,26 @@ export class GameRenderer {
     const hpRatio = sideState.hp / sideState.maxHp;
 
     ctx.save();
-    // Subtle rhythmic sequencer beat ripple ring around Core!
+    // Subtle rhythmic sequencer beat ripple ring around Hex Core!
     if (beatPulse > 0.05) {
       ctx.strokeStyle = color;
       ctx.globalAlpha = beatPulse * 0.55;
       ctx.lineWidth = 2;
-      drawPolygon(ctx, x, y, radius + (1 - beatPulse) * 16 + 3, 8, Math.PI / 8);
+      drawPolygon(ctx, x, y, radius + (1 - beatPulse) * 16 + 3, 6, Math.PI / 6);
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
 
     ctx.strokeStyle = hitFlash > 0 ? '#ffffff' : color;
     ctx.lineWidth = 3;
-    drawPolygon(ctx, x, y, radius, 8, Math.PI / 8);
+    drawPolygon(ctx, x, y, radius, 6, Math.PI / 6);
     ctx.fillStyle = hitFlash > 0 ? 'rgba(244, 63, 94, 0.55)' : 'rgba(15, 23, 42, 0.94)';
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = color;
     ctx.globalAlpha = 0.24 + 0.54 * hpRatio;
-    drawPolygon(ctx, x, y, Math.max(6, (radius - 6) * hpRatio), 8, Math.PI / 8);
+    drawPolygon(ctx, x, y, Math.max(7, (radius - 6) * hpRatio), 6, Math.PI / 6);
     ctx.fill();
 
     ctx.globalAlpha = 1;
