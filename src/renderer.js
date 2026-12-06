@@ -3,9 +3,10 @@ import {
   CANVAS_W,
   GAME_CONFIG,
   MID_X,
+  TOWER_LIST,
   TOWERS,
   UNITS,
-} from './config.js?v=19';
+} from './config.js?v=20';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
@@ -224,6 +225,14 @@ export class GameRenderer {
       }
     }
 
+    // 7c. On-Map 3-Tower Build Picker around selected empty local pad
+    if (engine.selectedPadId) {
+      const selPad = engine.sides[localSide].pads.find((p) => p.id === engine.selectedPadId);
+      if (selPad && selPad.towerId === null) {
+        this.drawBuildPicker(ctx, engine, selPad);
+      }
+    }
+
     // 8. Units (localSide always drawn in Cyan ring, opponent in Coral ring!)
     for (const unit of engine.units) {
       this.drawUnit(ctx, unit, localSide);
@@ -377,31 +386,37 @@ export class GameRenderer {
   drawPads(ctx, engine, sideState, interactive) {
     for (const pad of sideState.pads) {
       const occupied = pad.towerId !== null;
-      const isHovered = interactive && engine.hoverPadId === pad.id;
+      const isSelected = interactive && !occupied && engine.selectedPadId === pad.id;
+      const isHovered = interactive && (engine.hoverPadId === pad.id || isSelected);
       const canAfford =
-        interactive &&
-        !occupied &&
-        engine.selectedBuildTower &&
-        engine.canPlaceTower(engine.localSide, pad.id, engine.selectedBuildTower);
+        isSelected ||
+        (interactive &&
+          !occupied &&
+          engine.selectedBuildTower &&
+          engine.canPlaceTower(engine.localSide, pad.id, engine.selectedBuildTower));
 
       ctx.save();
       ctx.fillStyle = occupied
         ? 'rgba(15, 23, 42, 0.88)'
-        : isHovered
-          ? canAfford
-            ? 'rgba(34, 211, 238, 0.25)'
-            : 'rgba(244, 63, 94, 0.22)'
-          : 'rgba(30, 41, 59, 0.7)';
+        : isSelected
+          ? 'rgba(34, 211, 238, 0.3)'
+          : isHovered
+            ? canAfford
+              ? 'rgba(34, 211, 238, 0.25)'
+              : 'rgba(244, 63, 94, 0.22)'
+            : 'rgba(30, 41, 59, 0.7)';
       ctx.strokeStyle = occupied
         ? 'rgba(148, 163, 184, 0.28)'
-        : isHovered
-          ? canAfford
-            ? '#22d3ee'
-            : '#f43f5e'
-          : pad.lanes.length > 1
-            ? 'rgba(250, 204, 21, 0.45)'
-            : 'rgba(148, 163, 184, 0.34)';
-      ctx.lineWidth = isHovered ? 2 : 1.3;
+        : isSelected
+          ? '#22d3ee'
+          : isHovered
+            ? canAfford
+              ? '#22d3ee'
+              : '#f43f5e'
+            : pad.lanes.length > 1
+              ? 'rgba(250, 204, 21, 0.45)'
+              : 'rgba(148, 163, 184, 0.34)';
+      ctx.lineWidth = isSelected ? 2.4 : isHovered ? 2 : 1.3;
 
       drawPolygon(ctx, pad.wx, pad.wy, 16, 6, Math.PI / 6);
       ctx.fill();
@@ -589,29 +604,122 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  getVisibleWorldXBounds() {
+    const isPortraitMobile = window.innerWidth <= 760 && window.innerHeight > window.innerWidth;
+    if (isPortraitMobile) {
+      return this.mirrorX
+        ? { minX: MID_X + 6, maxX: CANVAS_W - 6 }
+        : { minX: 6, maxX: MID_X - 6 };
+    }
+    return { minX: 6, maxX: CANVAS_W - 6 };
+  }
+
+  getTowerPillsLayout(tower) {
+    const isMobile = window.innerWidth <= 920 || window.innerHeight <= 520;
+    const ph = isMobile ? 32 : 20;
+    const w = isMobile ? 76 : 48;
+    const offset = isMobile ? 36 : 29;
+    const padEdge = Math.ceil(ph / 2) + 4;
+    const { minX, maxX } = this.getVisibleWorldXBounds();
+
+    const upCenterY = Math.max(padEdge, tower.y - offset);
+    const downCenterY = Math.min(CANVAS_H - padEdge, tower.y + offset);
+    const x = Math.max(minX, Math.min(maxX - w, tower.x - w / 2));
+
+    return {
+      isMobile,
+      ph,
+      radius: Math.round(ph / 2),
+      up: { x, y: upCenterY - ph / 2, w, h: ph, cx: x + w / 2, cy: upCenterY },
+      down: { x, y: downCenterY - ph / 2, w, h: ph, cx: x + w / 2, cy: downCenterY },
+    };
+  }
+
+  getBuildPickerLayout(pad) {
+    const isMobile = window.innerWidth <= 920 || window.innerHeight <= 520;
+    const btnW = isMobile ? 66 : 48;
+    const btnH = isMobile ? 54 : 40;
+    const gap = isMobile ? 8 : 6;
+    const totalW = TOWER_LIST.length * btnW + (TOWER_LIST.length - 1) * gap;
+    const { minX, maxX } = this.getVisibleWorldXBounds();
+
+    const trayX = Math.max(minX, Math.min(maxX - totalW, pad.wx - totalW / 2));
+    const aboveY = pad.wy - 22 - btnH;
+    const trayY = aboveY >= 8 ? aboveY : Math.min(CANVAS_H - btnH - 8, pad.wy + 22);
+
+    // Keep visual left-to-right order [Pulse, Mortar, Prism] even when mirrorX flips canvas!
+    const orderedTowers = this.mirrorX ? [...TOWER_LIST].reverse() : TOWER_LIST;
+    const buttons = orderedTowers.map((tower, idx) => {
+      const x = trayX + idx * (btnW + gap);
+      return { tower, x, y: trayY, w: btnW, h: btnH, cx: x + btnW / 2, cy: trayY + btnH / 2 };
+    });
+
+    return { isMobile, trayX, trayY, totalW, btnW, btnH, buttons };
+  }
+
+  drawBuildPicker(ctx, engine, pad) {
+    const localSide = engine.localSide || 'player';
+    const energy = engine.sides[localSide].energy;
+    const layout = this.getBuildPickerLayout(pad);
+
+    ctx.save();
+    for (const b of layout.buttons) {
+      const canAfford = energy >= b.tower.cost;
+      const rad = layout.isMobile ? 11 : 8;
+
+      drawRoundRect(ctx, b.x, b.y, b.w, b.h, rad);
+      ctx.fillStyle = canAfford ? '#0f172a' : '#0b1120';
+      ctx.strokeStyle = canAfford ? b.tower.color : 'rgba(148, 163, 184, 0.3)';
+      ctx.lineWidth = layout.isMobile ? 2.2 : 1.6;
+      ctx.fill();
+      ctx.stroke();
+
+      // Flat geometric tower shape in top half
+      const iconY = b.y + (layout.isMobile ? 19 : 14);
+      const iconR = layout.isMobile ? 10.5 : 8;
+      ctx.save();
+      ctx.globalAlpha = canAfford ? 1 : 0.38;
+      ctx.fillStyle = b.tower.color;
+      if (b.tower.shape === 'square') {
+        drawRoundRect(ctx, b.cx - iconR, iconY - iconR, iconR * 2, iconR * 2, 3);
+        ctx.fill();
+      } else if (b.tower.shape === 'octagon') {
+        drawPolygon(ctx, b.cx, iconY, iconR + 1, 8, Math.PI / 8);
+        ctx.fill();
+      } else {
+        drawPolygon(ctx, b.cx, iconY + 1.5, iconR + 1.5, 3, -Math.PI / 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Gold price underneath (un-flip locally when mirrorX so text is always upright!)
+      ctx.save();
+      ctx.translate(b.cx, b.y + b.h - (layout.isMobile ? 12 : 9));
+      if (this.mirrorX) ctx.scale(-1, 1);
+      ctx.fillStyle = canAfford ? '#fde047' : '#64748b';
+      ctx.font = `800 ${layout.isMobile ? 14 : 11}px "Inter", system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(b.tower.cost), 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   drawSelectedUpgradePill(ctx, engine, tower) {
     const localSide = engine.localSide || 'player';
     const stats = engine.getTowerStats(tower);
     const next = stats.nextLevelData;
     const canAfford = next && engine.sides[localSide].energy >= next.upgradeCost;
     const refund = Math.round(tower.totalInvested * GAME_CONFIG.sellRefundRatio);
-
-    // Bigger, thumb-friendly pills on mobile (portrait & landscape); keep crisp compact size on desktop
-    const isMobile = window.innerWidth <= 920 || window.innerHeight <= 520;
-    const ph = isMobile ? 32 : 20;
-    const offset = isMobile ? 36 : 29;
-    const padEdge = Math.ceil(ph / 2) + 4;
-    const radius = Math.round(ph / 2);
+    const layout = this.getTowerPillsLayout(tower);
+    const { isMobile, radius, up, down } = layout;
 
     // UP pill: Upgrade (yellow = upgrade cost with minus sign; always strictly above tower)
     const upText = next ? `-${next.upgradeCost}` : '★ MAX';
-    const upW = isMobile ? (next ? 76 : 74) : (next ? 48 : 48);
-    const upCenterY = Math.max(padEdge, tower.y - offset);
-    const upX = Math.max(4, Math.min(CANVAS_W - upW - 4, tower.x - upW / 2));
-    const upY = upCenterY - ph / 2;
 
     ctx.save();
-    drawRoundRect(ctx, upX, upY, upW, ph, radius);
+    drawRoundRect(ctx, up.x, up.y, up.w, up.h, radius);
     ctx.fillStyle = canAfford ? '#eab308' : '#1e293b';
     ctx.strokeStyle = canAfford
       ? '#fef08a'
@@ -623,7 +731,7 @@ export class GameRenderer {
     ctx.stroke();
 
     ctx.save();
-    ctx.translate(upX + upW / 2, upCenterY + 0.5);
+    ctx.translate(up.cx, up.cy + 0.5);
     if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = canAfford ? '#090e1a' : next ? '#94a3b8' : '#cbd5e1';
     ctx.font = `800 ${isMobile ? 14 : 11}px "Inter", system-ui, sans-serif`;
@@ -634,12 +742,8 @@ export class GameRenderer {
 
     // DOWN pill: Sell (red = sell refund with plus sign; always strictly below tower)
     const downText = `+${refund}`;
-    const downW = isMobile ? 76 : 48;
-    const downCenterY = Math.min(CANVAS_H - padEdge, tower.y + offset);
-    const downX = Math.max(4, Math.min(CANVAS_W - downW - 4, tower.x - downW / 2));
-    const downY = downCenterY - ph / 2;
 
-    drawRoundRect(ctx, downX, downY, downW, ph, radius);
+    drawRoundRect(ctx, down.x, down.y, down.w, down.h, radius);
     ctx.fillStyle = '#be123c';
     ctx.strokeStyle = '#fda4af';
     ctx.lineWidth = isMobile ? 2 : 1.4;
@@ -647,7 +751,7 @@ export class GameRenderer {
     ctx.stroke();
 
     ctx.save();
-    ctx.translate(downX + downW / 2, downCenterY + 0.5);
+    ctx.translate(down.cx, down.cy + 0.5);
     if (this.mirrorX) ctx.scale(-1, 1);
     ctx.fillStyle = '#ffe4e6';
     ctx.font = `800 ${isMobile ? 14 : 10.5}px "Inter", system-ui, sans-serif`;

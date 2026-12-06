@@ -4,10 +4,10 @@ import {
   TOWER_LIST,
   UNIT_LIST,
   UNITS,
-} from './config.js?v=19';
-import { GameEngine } from './game.js?v=19';
-import { GameRenderer } from './renderer.js?v=19';
-import { sfx } from './audio.js?v=19';
+} from './config.js?v=20';
+import { GameEngine } from './game.js?v=20';
+import { GameRenderer } from './renderer.js?v=20';
+import { sfx } from './audio.js?v=20';
 import {
   RoomConnection,
   buildRoomUrl,
@@ -16,7 +16,7 @@ import {
   renderQrToCanvas,
   sanitizeRoomCode,
   setUrlRoomParam,
-} from './net.js?v=19';
+} from './net.js?v=20';
 
 const canvas = document.getElementById('game-canvas');
 const engine = new GameEngine('normal');
@@ -38,13 +38,8 @@ const elBtnMute = document.getElementById('btn-mute');
 const elBtnHelp = document.getElementById('btn-help');
 const elBtnReset = document.getElementById('btn-reset');
 
-const elTabBtnHopper = document.getElementById('tab-btn-hopper');
-const elTabBtnDefense = document.getElementById('tab-btn-defense');
-const elBtnMobileStart = document.getElementById('btn-mobile-start');
+const elBtnLandscapePlay = document.getElementById('btn-landscape-play');
 const elCommandDeck = document.getElementById('command-deck');
-const elBtnLandscapeHopper = document.getElementById('btn-landscape-hopper');
-const elBtnLandscapeStart = document.getElementById('btn-landscape-start');
-const elBtnCloseLsHopper = document.getElementById('btn-close-ls-hopper');
 
 const elTowerButtons = document.getElementById('tower-buttons');
 const elHopperPanel = document.getElementById('hopper-panel');
@@ -191,7 +186,6 @@ const net = new RoomConnection({
     } else {
       engine.reset('normal', 'pvp_guest');
     }
-    if (isPortraitPhone()) setMobileTab('hopper');
     renderer.resize();
     syncUI();
   },
@@ -369,8 +363,9 @@ function initTowerButtons() {
       <span class="chip-cost">${t.cost}</span>
     `;
     btn.addEventListener('click', () => {
-      engine.selectedBuildTower = t.id;
+      engine.selectedBuildTower = engine.selectedBuildTower === t.id ? null : t.id;
       engine.selectedTowerId = null;
+      engine.selectedPadId = null;
       syncUI();
     });
     elTowerButtons.appendChild(btn);
@@ -541,13 +536,12 @@ function initSequencerGrid() {
 // Start Wave / Toggle Ready in 2P
 function triggerStartWave() {
   if (engine.phase !== 'prep') return;
-  elCommandDeck.classList.remove('landscape-hopper-open');
+  engine.selectedPadId = null;
   dispatchLocalAction({ kind: 'toggleReady' });
 }
 
 elBtnStartWave.addEventListener('click', triggerStartWave);
-elBtnMobileStart.addEventListener('click', triggerStartWave);
-elBtnLandscapeStart.addEventListener('click', triggerStartWave);
+elBtnLandscapePlay.addEventListener('click', triggerStartWave);
 
 elBtnClearHopper.addEventListener('click', () => {
   dispatchLocalAction({ kind: 'clearHopper' });
@@ -555,14 +549,6 @@ elBtnClearHopper.addEventListener('click', () => {
 
 elBtnUpgradeSlots.addEventListener('click', () => {
   dispatchLocalAction({ kind: 'upgradeSlots' });
-});
-
-elBtnLandscapeHopper.addEventListener('click', () => {
-  elCommandDeck.classList.toggle('landscape-hopper-open');
-});
-
-elBtnCloseLsHopper.addEventListener('click', () => {
-  elCommandDeck.classList.remove('landscape-hopper-open');
 });
 
 // Utility Controls
@@ -617,30 +603,13 @@ function restartGame() {
   elBtnSpeed.textContent = '1×';
   elBtnSpeed.classList.remove('active');
   elGameOverOverlay.classList.add('hidden');
-  elCommandDeck.classList.remove('landscape-hopper-open');
   lastGridKey = '';
-  lastSyncedPhase = engine.phase;
   shownGameOver = false;
-  if (isPortraitPhone()) {
-    setMobileTab('hopper');
-  }
   syncUI();
 }
 
 elBtnReset.addEventListener('click', restartGame);
 elBtnPlayAgain.addEventListener('click', restartGame);
-
-// Mobile Portrait Tabs
-let lastSyncedPhase = engine.phase;
-
-function setMobileTab(tab) {
-  elCommandDeck.dataset.mobileTab = tab;
-  elTabBtnHopper.classList.toggle('active', tab === 'hopper');
-  elTabBtnDefense.classList.toggle('active', tab === 'defense');
-}
-
-elTabBtnHopper.addEventListener('click', () => setMobileTab('hopper'));
-elTabBtnDefense.addEventListener('click', () => setMobileTab('defense'));
 
 // Orientation & Responsive Canvas Sync
 function isPortraitPhone() {
@@ -649,6 +618,10 @@ function isPortraitPhone() {
 
 function isLandscapePhone() {
   return window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+}
+
+function isMobileViewport() {
+  return isPortraitPhone() || isLandscapePhone();
 }
 
 let lastOrientation = isPortraitPhone() ? 'portrait' : isLandscapePhone() ? 'landscape' : 'desktop';
@@ -660,11 +633,7 @@ function handleViewportResize() {
 
   if (nextOrientation !== lastOrientation) {
     lastOrientation = nextOrientation;
-    elCommandDeck.classList.remove('landscape-hopper-open');
     setMenuOpen(false);
-    if (portrait) {
-      setMobileTab(engine.phase === 'prep' ? 'hopper' : 'defense');
-    }
   }
 
   renderer.resize();
@@ -691,23 +660,56 @@ function handleBoardTap(clientX, clientY, isTouch) {
   const mySide = engine.localSide;
   const myState = engine.sides[mySide];
 
-  // Check on-map UP (Upgrade) & DOWN (Sell) pills around currently selected local tower
+  // 1. Check on-map 3-Tower Build Picker around currently selected empty pad
+  if (engine.selectedPadId) {
+    const selPad = myState.pads.find((p) => p.id === engine.selectedPadId);
+    if (selPad && selPad.towerId === null) {
+      const picker = renderer.getBuildPickerLayout(selPad);
+      const padHit = isTouch ? 4 : 2;
+      for (const b of picker.buttons) {
+        if (
+          pos.x >= b.x - padHit &&
+          pos.x <= b.x + b.w + padHit &&
+          pos.y >= b.y - padHit &&
+          pos.y <= b.y + b.h + padHit
+        ) {
+          if (myState.energy >= b.tower.cost) {
+            engine.selectedPadId = null;
+            dispatchLocalAction({ kind: 'placeTower', padId: selPad.id, towerType: b.tower.id });
+          } else {
+            engine.addFloatText(b.cx, b.y - 6, `-${b.tower.cost}`, '#fb7185', 0.85);
+          }
+          return;
+        }
+      }
+    } else {
+      engine.selectedPadId = null;
+    }
+  }
+
+  // 2. Check on-map UP (Upgrade) & DOWN (Sell) pills around currently selected local tower
   if (engine.selectedTowerId) {
     const selTower = myState.towers.find((t) => t.id === engine.selectedTowerId);
     if (selTower) {
-      const isMobile = isTouch || window.innerWidth <= 920 || window.innerHeight <= 520;
-      const hitX = isMobile ? 52 : 34;
-      const hitY = isMobile ? 21 : 12;
-      const offset = isMobile ? 36 : 29;
-      const padEdge = isMobile ? 20 : 14;
-      const upCenterY = Math.max(padEdge, selTower.y - offset);
-      const downCenterY = Math.min(CANVAS_H - padEdge, selTower.y + offset);
+      const pills = renderer.getTowerPillsLayout(selTower);
+      const padHit = isTouch ? 6 : 3;
+      const { up, down } = pills;
 
-      if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - upCenterY) <= hitY) {
+      if (
+        pos.x >= up.x - padHit &&
+        pos.x <= up.x + up.w + padHit &&
+        pos.y >= up.y - padHit &&
+        pos.y <= up.y + up.h + padHit
+      ) {
         dispatchLocalAction({ kind: 'upgradeTower', towerId: selTower.id });
         return;
       }
-      if (Math.abs(pos.x - selTower.x) <= hitX && Math.abs(pos.y - downCenterY) <= hitY) {
+      if (
+        pos.x >= down.x - padHit &&
+        pos.x <= down.x + down.w + padHit &&
+        pos.y >= down.y - padHit &&
+        pos.y <= down.y + down.h + padHit
+      ) {
         engine.selectedTowerId = null;
         dispatchLocalAction({ kind: 'sellTower', towerId: selTower.id });
         return;
@@ -715,7 +717,7 @@ function handleBoardTap(clientX, clientY, isTouch) {
     }
   }
 
-  // Check local player's own pads (works for both Left Host pads & Right Guest pads automatically!)
+  // 3. Check local player's own pads (works for both Left Host pads & Right Guest pads automatically!)
   const hitRadius = isTouch ? 32 : 22;
   let closestPad = null;
   let closestDist = hitRadius;
@@ -728,21 +730,29 @@ function handleBoardTap(clientX, clientY, isTouch) {
   }
   if (closestPad) {
     if (closestPad.towerId !== null) {
+      engine.selectedPadId = null;
       if (engine.selectedTowerId === closestPad.towerId) {
         dispatchLocalAction({ kind: 'upgradeTower', towerId: closestPad.towerId });
       } else {
         engine.selectedTowerId = closestPad.towerId;
         syncUI();
       }
-      if (isPortraitPhone()) setMobileTab('defense');
-    } else if (engine.selectedBuildTower) {
+    } else {
       engine.selectedTowerId = null;
-      dispatchLocalAction({ kind: 'placeTower', padId: closestPad.id, towerType: engine.selectedBuildTower });
+      const useOnMapPicker = isTouch || isMobileViewport() || !engine.selectedBuildTower;
+      if (useOnMapPicker) {
+        engine.selectedPadId = engine.selectedPadId === closestPad.id ? null : closestPad.id;
+        syncUI();
+      } else {
+        engine.selectedPadId = null;
+        dispatchLocalAction({ kind: 'placeTower', padId: closestPad.id, towerType: engine.selectedBuildTower });
+      }
     }
     return;
   }
 
   engine.selectedTowerId = null;
+  engine.selectedPadId = null;
   syncUI();
 }
 
@@ -802,8 +812,9 @@ window.addEventListener('keydown', (e) => {
       }
     } else if (!elPvpOverlay.classList.contains('hidden')) {
       elPvpOverlay.classList.add('hidden');
-    } else if (elCommandDeck.classList.contains('landscape-hopper-open')) {
-      elCommandDeck.classList.remove('landscape-hopper-open');
+    } else if (engine.selectedPadId) {
+      engine.selectedPadId = null;
+      syncUI();
     } else if (engine.selectedTowerId) {
       engine.selectedTowerId = null;
       syncUI();
@@ -911,7 +922,7 @@ function syncUI() {
     elBtnUpgradeSlots.disabled = true;
   }
 
-  // Play / Ready Buttons & Mobile Tabs
+  // Play / Ready Buttons (Desktop/Portrait Sequencer + Landscape Floating Corner FAB)
   const isPrep = engine.phase === 'prep';
   const myReady = isPvp && isPrep && engine.ready[mySide];
   const playGlyph = !isPrep ? '🔒' : myReady ? '✓' : '▶';
@@ -920,31 +931,11 @@ function syncUI() {
   elBtnStartWave.textContent = playGlyph;
   elBtnStartWave.classList.toggle('is-ready', myReady);
 
-  elBtnMobileStart.disabled = !isPrep;
-  elBtnMobileStart.textContent = playGlyph;
-  elBtnMobileStart.classList.toggle('is-ready', myReady);
+  elBtnLandscapePlay.disabled = !isPrep;
+  elBtnLandscapePlay.textContent = playGlyph;
+  elBtnLandscapePlay.classList.toggle('is-ready', myReady);
 
-  elBtnLandscapeStart.disabled = !isPrep;
-  elBtnLandscapeStart.textContent = playGlyph;
-  elBtnLandscapeStart.classList.toggle('is-ready', myReady);
-
-  const tabHopperLabel = locked
-    ? `🔒 ${p.hopper.length}/${maxSlots}`
-    : `◫ ${p.hopper.length}/${maxSlots}`;
-  elTabBtnHopper.textContent = tabHopperLabel;
-  elBtnLandscapeHopper.textContent = tabHopperLabel;
-  elTabBtnDefense.textContent = `⬡ ${p.towers.length}`;
-
-  if (engine.phase !== lastSyncedPhase) {
-    lastSyncedPhase = engine.phase;
-    elCommandDeck.classList.remove('landscape-hopper-open');
-    if (isPortraitPhone()) {
-      if (engine.phase === 'battle') setMobileTab('defense');
-      else if (engine.phase === 'prep') setMobileTab('hopper');
-    }
-  }
-
-  // Update 3x6 Step Sequencer Grid + 6-Beat LED Strip
+  // Update 3x8 Step Sequencer Grid + 8-Beat LED Strip
   const activeBeat =
     engine.phase === 'battle'
       ? Math.floor(engine.waveElapsed / GAME_CONFIG.beatIntervalSec)

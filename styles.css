@@ -498,10 +498,33 @@ body {
   text-align: center;
 }
 
+/* Landscape-only floating Play button (bottom-right of map; hidden on desktop, portrait, and during active waves) */
+.landscape-play-fab {
+  display: none;
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  z-index: 12;
+  width: 56px;
+  height: 44px;
+  border: none;
+  border-radius: 10px;
+  background: #0ea5e9;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+}
+
+.landscape-play-fab:disabled {
+  display: none !important;
+}
+
 /* Ready state on Play button in 2P */
 .play-btn.is-ready,
-.tab-quick-start.is-ready,
-.ls-start-btn.is-ready {
+.landscape-play-fab.is-ready {
   background: #10b981;
 }
 
@@ -1062,57 +1085,13 @@ body {
     display: flex;
   }
 
-  .mobile-deck-tabs {
-    flex: 0 0 auto;
-    display: grid;
-    grid-template-columns: 1fr 1fr 64px;
-    gap: 6px;
-  }
-
-  .tab-btn {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    color: var(--muted);
-    border-radius: 9px;
-    min-height: 38px;
-    font-size: 13px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-
-  .tab-btn.active {
-    background: rgba(34, 211, 238, 0.16);
-    border-color: var(--cyan);
-    color: #ffffff;
-  }
-
-  .tab-quick-start {
-    border: none;
-    border-radius: 9px;
-    min-height: 38px;
-    background: #0ea5e9;
-    color: #ffffff;
-    font-size: 16px;
-    font-weight: 900;
-    cursor: pointer;
-  }
-
-  .tab-quick-start:disabled {
-    background: #1e293b;
-    color: #64748b;
-    cursor: not-allowed;
-  }
-
   .command-deck {
     display: block;
   }
 
-  .command-deck[data-mobile-tab="hopper"] .defense-panel {
-    display: none;
-  }
-
-  .command-deck[data-mobile-tab="defense"] .hopper-panel {
-    display: none;
+  /* Mobile uses the on-map tap-pad picker — no bottom tower panel needed! */
+  .defense-panel {
+    display: none !important;
   }
 
   /* Portrait Mobile: snaps cleanly to the exact 8 step columns (Row 1: 4 x 2-step cards [3 units + slots]; Row 2: 2-step clear + 6-step play!) */
@@ -1197,13 +1176,13 @@ body {
 
 /* =========================================================
    MOBILE LANDSCAPE (short viewport height <= 520px)
-   FULL-SCREEN TWO-SIDED MAP + AUTO-HIDE MENU + SLIM TOWER DOCK!
+   100% FULL-SCREEN TWO-SIDED MAP + ON-MAP TOWER PICKER + CORNER PLAY FAB!
    ========================================================= */
 @media (max-height: 520px) and (orientation: landscape) {
   .app-shell {
     position: relative;
-    gap: 4px;
-    padding: 3px max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    gap: 0;
+    padding: 3px max(4px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
   }
 
   .util-toggle-btn {
@@ -1244,111 +1223,13 @@ body {
     right: 6px;
   }
 
-  .mobile-deck-tabs {
-    display: none;
-  }
-
+  /* Landscape = 100% map! Rotate to Portrait to edit the 8-step sequencer. */
   .command-deck {
-    display: block;
+    display: none !important;
   }
 
-  .defense-panel {
-    flex-direction: row;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 6px;
-    border-radius: 9px;
-    background: rgba(15, 23, 42, 0.94);
-  }
-
-  .tower-row {
-    flex: 1 1 auto;
-    gap: 5px;
-  }
-
-  .tower-chip {
-    flex-direction: row;
-    min-height: 38px;
-    height: 38px;
-    padding: 0 8px;
-    gap: 6px;
-  }
-
-  .tower-chip .shape-tower {
-    width: 24px;
-    height: 24px;
-  }
-
-  .tower-chip .chip-cost {
-    font-size: 12px;
-  }
-
-  .landscape-quick-actions {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    flex: 0 0 auto;
-  }
-
-  .ls-action-btn {
-    background: #1e293b;
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 7px;
-    padding: 0 10px;
-    height: 38px;
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .ls-start-btn {
-    border: none;
-    border-radius: 7px;
-    width: 44px;
-    height: 38px;
-    background: #0ea5e9;
-    color: #ffffff;
-    font-size: 15px;
-    font-weight: 900;
-    cursor: pointer;
-  }
-
-  .ls-start-btn:disabled {
-    display: none;
-  }
-
-  /* Sequencer Hopper pops up over map only if tapped in landscape */
-  .hopper-panel {
-    display: none;
-  }
-
-  .command-deck.landscape-hopper-open .hopper-panel {
-    display: flex;
-    position: absolute;
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
-    bottom: calc(54px + env(safe-area-inset-bottom));
-    z-index: 18;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.5);
-    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
-  }
-
-  .command-deck.landscape-hopper-open .ls-close-btn {
+  .landscape-play-fab {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: #1e293b;
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 6px;
-    width: 28px;
-    height: 28px;
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
   }
 
   /* Compact horizontal QR layout inside landscape phone modal */

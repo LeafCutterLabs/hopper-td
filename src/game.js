@@ -12,8 +12,8 @@ import {
   UNITS,
   evaluateHopperSynergies,
   getRpsMultiplier,
-} from './config.js?v=19';
-import { sfx } from './audio.js?v=19';
+} from './config.js?v=20';
+import { sfx } from './audio.js?v=20';
 
 let nextId = 1;
 const uid = () => nextId++;
@@ -138,6 +138,7 @@ export class GameEngine {
     // Local UI interaction state
     this.selectedBuildTower = 'pulse';
     this.selectedTowerId = null;
+    this.selectedPadId = null;
     this.selectedTargetLane = 1;
     this.hoverPadId = null;
 
@@ -245,6 +246,9 @@ export class GameEngine {
     pad.towerId = tower.id;
     s.towers.push(tower);
 
+    if (side === this.localSide && this.selectedPadId === padId) {
+      this.selectedPadId = null;
+    }
     this.spawnParticles(tower.x, tower.y, def.color, 10, 80);
     if (side === this.localSide) {
       sfx.placeTower();
